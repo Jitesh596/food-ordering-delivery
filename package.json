@@ -35,5 +35,11 @@
     "mongodb-memory-server": "^10.1.2",
     "nodemon": "^3.1.9",
     "vite": "^5.4.11"
+  },
+  "config": {
+    "mongodbMemoryServer": {
+      "version": "4.4.29",
+      "downloadDir": "./.mongodb-data/mongoms"
+    }
   }
 }

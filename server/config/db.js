@@ -10,6 +10,14 @@ function isLocalMongoUri(uri = '') {
 }
 
 async function startEmbeddedMongo() {
+  // Point mongodb-memory-server cache to a project-local directory so it
+  // works in sandboxed / restricted environments where ~/.cache is blocked.
+  const cacheDir = path.resolve(process.cwd(), '.mongodb-data', 'mongoms');
+  fs.mkdirSync(cacheDir, { recursive: true });
+  process.env.MONGOMS_DOWNLOAD_DIR  = cacheDir;
+  process.env.MONGOMS_SYSTEM_BINARY = '';          // ensure it downloads its own
+  process.env.MONGOMS_PREFER_GLOBAL_PATH = '';     // don't use global path
+
   const { MongoMemoryServer } = await import('mongodb-memory-server');
   const dbPath = path.resolve(process.cwd(), '.mongodb-data');
   fs.mkdirSync(dbPath, { recursive: true });
