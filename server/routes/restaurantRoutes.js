@@ -1,0 +1,21 @@
+import express from 'express';
+import {
+  getRestaurants,
+  getMyRestaurants,
+  getRestaurantById,
+  createRestaurant,
+  updateRestaurant,
+  deleteRestaurant
+} from '../controllers/restaurantController.js';
+import { protect, allowRoles } from '../middleware/auth.js';
+
+const router = express.Router();
+
+router.get('/', getRestaurants);
+router.get('/mine', protect, allowRoles('admin', 'restaurant'), getMyRestaurants);
+router.get('/:id', getRestaurantById);
+router.post('/', protect, allowRoles('admin', 'restaurant'), createRestaurant);
+router.put('/:id', protect, allowRoles('admin', 'restaurant'), updateRestaurant);
+router.delete('/:id', protect, allowRoles('admin'), deleteRestaurant);
+
+export default router;
