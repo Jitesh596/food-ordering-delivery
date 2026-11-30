@@ -5,6 +5,7 @@ import MenuItem from '../models/MenuItem.js';
 import Review from '../models/Review.js';
 import User from '../models/User.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import eventBus from '../utils/eventBus.js';
 
 const populateOrder = query =>
   query
@@ -72,6 +73,16 @@ export const createOrder = asyncHandler(async (req, res) => {
     paymentMethod,
     paymentStatus: paymentMethod === 'mock_online' ? 'paid' : 'pending',
     statusHistory: [{ status: 'placed', note: 'Order placed by customer.' }]
+  });
+
+  // Emit real-time event for new order
+  eventBus.emit('order:created', {
+    orderId: order._id,
+    orderNumber: order.orderNumber,
+    restaurantId: restaurant._id.toString(),
+    customerId: req.user._id.toString(),
+    total: order.total,
+    status: order.status
   });
 
   res.status(201).json({
@@ -162,6 +173,17 @@ export const assignDeliveryPartner = asyncHandler(async (req, res) => {
     changedAt: new Date()
   });
   await order.save();
+
+  // Emit real-time event for delivery assignment
+  eventBus.emit('order:assigned', {
+    orderId: order._id,
+    orderNumber: order.orderNumber,
+    restaurantId: order.restaurant.toString(),
+    customerId: order.customer.toString(),
+    deliveryPartnerId: partner._id.toString(),
+    deliveryPartnerName: partner.name
+  });
+
   res.json({
     success: true,
     message: 'Delivery partner assigned.',
@@ -206,6 +228,20 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
     changedAt: new Date()
   });
   await order.save();
+
+  // Emit real-time event for status change
+  eventBus.emit('order:statusChanged', {
+    orderId: order._id,
+    orderNumber: order.orderNumber,
+    restaurantId: order.restaurant.toString(),
+    customerId: order.customer.toString(),
+    deliveryPartnerId: order.assignedDeliveryPartner?.toString() || null,
+    status,
+    previousStatus: order.statusHistory.length > 1
+      ? order.statusHistory[order.statusHistory.length - 2]?.status
+      : 'placed'
+  });
+
   res.json({
     success: true,
     message: 'Order status updated.',

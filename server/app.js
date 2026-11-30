@@ -11,6 +11,12 @@ import menuRoutes from './routes/menuRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import reviewRoutes from './routes/reviewRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import cartRoutes from './routes/cartRoutes.js';
+import couponRoutes from './routes/couponRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
+import supportRoutes from './routes/supportRoutes.js';
+import addressRoutes from './routes/addressRoutes.js';
+import uploadRoutes from './routes/uploadRoutes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -22,6 +28,10 @@ app.use(
   })
 );
 app.use(express.json({ limit: '1mb' }));
+
+// Serve static files from public directory (images, etc.)
+app.use(express.static(path.resolve(process.cwd(), 'public')));
+
 if (process.env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
 }
@@ -52,6 +62,12 @@ app.use('/api/menu', menuRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/cart', cartRoutes);
+app.use('/api/coupons', couponRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/support', supportRoutes);
+app.use('/api/addresses', addressRoutes);
+app.use('/api/upload', uploadRoutes);
 
 const distDir = path.resolve(process.cwd(), 'dist');
 const isProd = process.env.NODE_ENV === 'production' || process.argv.includes('--prod');

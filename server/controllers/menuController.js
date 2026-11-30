@@ -23,7 +23,8 @@ export const getMenuItems = asyncHandler(async (req, res) => {
 });
 
 export const createMenuItem = asyncHandler(async (req, res) => {
-  const { restaurant, name, price, description, category, imageUrl, isAvailable, isVegetarian } = req.body;
+  const { restaurant, name, price, description, category, isAvailable, isVegetarian } = req.body;
+  const imageUrl = req.file ? `/images/dishes/${req.file.filename}` : (req.body.imageUrl || '');
   if (!restaurant || !name || price === undefined) {
     return res.status(400).json({ success: false, message: 'Restaurant, name and price are required.' });
   }
@@ -55,6 +56,9 @@ export const updateMenuItem = asyncHandler(async (req, res) => {
   allowed.forEach(key => {
     if (req.body[key] !== undefined) item[key] = req.body[key];
   });
+  if (req.file) {
+    item.imageUrl = `/images/dishes/${req.file.filename}`;
+  }
   await item.save();
   res.json({ success: true, message: 'Menu item updated.', data: item });
 });

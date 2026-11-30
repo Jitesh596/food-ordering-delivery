@@ -88,16 +88,11 @@ export const getRestaurantById = asyncHandler(async (req, res) => {
 });
 
 export const createRestaurant = asyncHandler(async (req, res) => {
-  // Support image upload via Multer
-  let imageUrl = '';
-  if (req.file) {
-    // Build relative URL for client access
-    imageUrl = `/images/restaurants/${req.file.filename}`;
-  } else if (req.body.imageUrl) {
-    imageUrl = req.body.imageUrl;
-  }
+  const { name, cuisine, address, description, deliveryMinutes, deliveryFee, isOpen, owner } = req.body;
+  const imageUrl = req.file
+    ? `/images/restaurants/${req.file.filename}`
+    : (req.body.imageUrl || '');
 
-  const { name, cuisine, address, description, imageUrl, deliveryMinutes, deliveryFee, isOpen, owner } = req.body;
   if (!name || !cuisine || !address) {
     return res.status(400).json({ success: false, message: 'Name, cuisine and address are required.' });
   }
@@ -127,6 +122,9 @@ export const updateRestaurant = asyncHandler(async (req, res) => {
   allowed.forEach(key => {
     if (req.body[key] !== undefined) restaurant[key] = req.body[key];
   });
+  if (req.file) {
+    restaurant.imageUrl = `/images/restaurants/${req.file.filename}`;
+  }
   await restaurant.save();
   res.json({ success: true, message: 'Restaurant updated.', data: restaurant });
 });

@@ -1,5 +1,6 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 
@@ -29,7 +30,10 @@ describe('QuickBite Full-Stack API Integration Tests', () => {
   let createdOrderId;
 
   before(async () => {
-    mongo = await MongoMemoryServer.create();
+    const localMongod = 'C:\\Program Files\\MongoDB\\Server\\8.2\\bin\\mongod.exe';
+    mongo = await MongoMemoryServer.create(
+      fs.existsSync(localMongod) ? { binary: { systemBinary: localMongod } } : undefined
+    );
     await mongoose.connect(mongo.getUri());
     seed = await seedDatabase();
     server = app.listen(0);

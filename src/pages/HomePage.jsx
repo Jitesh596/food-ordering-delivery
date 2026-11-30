@@ -99,7 +99,7 @@ export default function HomePage() {
           <div className="hero-orbit orbit-two" />
           <div className="hero-image-wrap">
             <ImageWithFallback
-              src="https://images.unsplash.com/photo-1547592180-85f173990554?w=1000"
+              src="/images/hero/hero-feast.jpg"
               alt="Fresh food bowl"
             />
           </div>

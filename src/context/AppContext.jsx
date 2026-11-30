@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { io } from 'socket.io-client';
 import { api } from '../services/api';
 
 const AppContext = createContext(null);
@@ -15,17 +16,20 @@ export function AppProvider({ children }) {
     }
   });
   const [notice, setNotice] = useState(null);
+  const socketRef = useRef(null);
 
-  const notify = (message, type = 'success') => {
+  const notify = useCallback((message, type = 'success') => {
     setNotice({ message, type });
     window.clearTimeout(window.__qbNotice);
     window.__qbNotice = window.setTimeout(() => setNotice(null), 4500);
-  };
+  }, []);
 
+  // Persist cart to localStorage
   useEffect(() => {
     localStorage.setItem('quickbite_cart', JSON.stringify(cart));
   }, [cart]);
 
+  // Auto-login from stored token
   useEffect(() => {
     const token = localStorage.getItem('quickbite_token');
     if (!token) {
@@ -41,6 +45,56 @@ export function AppProvider({ children }) {
       .finally(() => setAuthReady(true));
   }, []);
 
+  // Socket.IO connection
+  useEffect(() => {
+    if (!user) {
+      // Disconnect socket when user logs out
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+      return;
+    }
+
+    const socket = io(window.location.origin, {
+      transports: ['websocket', 'polling']
+    });
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      console.log('[Socket.IO] Connected:', socket.id);
+      // Join user-specific room
+      socket.emit('join', user._id);
+
+      // Join role-specific rooms
+      if (user.role === 'delivery') {
+        socket.emit('join:delivery', user._id);
+      }
+      if (user.role === 'admin') {
+        socket.emit('join', 'admin');
+      }
+    });
+
+    // Listen for real-time order updates
+    socket.on('order:new', (data) => {
+      notify(`New order ${data.orderNumber} received!`, 'info');
+    });
+
+    socket.on('order:statusUpdate', (data) => {
+      const statusText = data.status.replace(/_/g, ' ');
+      notify(`Order ${data.orderNumber} is now: ${statusText}`, 'info');
+    });
+
+    socket.on('order:assigned', (data) => {
+      notify(`Order ${data.orderNumber} assigned to ${data.deliveryPartnerName}`, 'info');
+    });
+
+    return () => {
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [user?._id, user?.role, notify]);
+
   const cartItems = Object.values(cart);
   const cartCount = cartItems.reduce((sum, row) => sum + row.quantity, 0);
 
@@ -54,13 +108,24 @@ export function AppProvider({ children }) {
 
   function handleAuthSuccess(data) {
     localStorage.setItem('quickbite_token', data.token);
+    if (data.refreshToken) {
+      localStorage.setItem('quickbite_refresh_token', data.refreshToken);
+    }
     setUser(data.user);
     notify(`Welcome${data.user.name ? `, ${data.user.name.split(' ')[0]}` : ''}!`, 'success');
   }
 
   function logout() {
+    const refreshToken = localStorage.getItem('quickbite_refresh_token');
+    // Attempt server-side logout (best effort)
+    api('/auth/logout', {
+      method: 'POST',
+      body: JSON.stringify({ refreshToken })
+    }).catch(() => {});
     localStorage.removeItem('quickbite_token');
+    localStorage.removeItem('quickbite_refresh_token');
     setUser(null);
+    setCart({});
     notify('You have signed out.', 'success');
   }
 
@@ -144,7 +209,8 @@ export function AppProvider({ children }) {
         toggleFavorite,
         notice,
         notify,
-        clearNotice: () => setNotice(null)
+        clearNotice: () => setNotice(null),
+        socket: socketRef
       }}
     >
       {children}

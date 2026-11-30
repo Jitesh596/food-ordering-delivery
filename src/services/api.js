@@ -25,5 +25,4 @@ export const prettyStatus = value =>
     .replaceAll('_', ' ')
     .replace(/\b\w/g, char => char.toUpperCase());
 
-export const FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1546549032-9571cd6b27df?w=1000';
+export const FALLBACK_IMAGE = '/images/dishes/fallback-food.jpg';
