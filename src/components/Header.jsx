@@ -1,10 +1,35 @@
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { LogOut, ShoppingBag, UserRound } from 'lucide-react';
+import { Bell, LogOut, ShoppingBag, UserRound } from 'lucide-react';
+import { api } from '../services/api';
 import { useApp } from '../context/AppContext';
 
 export default function Header() {
-  const { user, cartCount, openAuth, logout } = useApp();
+  const { user, cartCount, openAuth, logout, lastOrderEvent } = useApp();
+  const [notifications, setNotifications] = useState([]);
+  const [notifOpen, setNotifOpen] = useState(false);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      return;
+    }
+    api('/notifications')
+      .then(res => setNotifications(res.data || []))
+      .catch(() => {});
+  }, [user?._id, lastOrderEvent?.ts]);
+
+  const unreadCount = notifications.filter(n => !n.isRead).length;
+
+  async function markAllRead() {
+    try {
+      await api('/notifications/read-all', { method: 'PATCH' });
+      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+    } catch {
+      // ignore
+    }
+  }
 
   function onLogout() {
     logout();
@@ -42,6 +67,44 @@ export default function Header() {
       </nav>
 
       <div className="header-actions">
+        {user && (
+          <div className="notif-wrap">
+            <button
+              type="button"
+              className="icon-button notif-btn"
+              onClick={() => setNotifOpen(v => !v)}
+              aria-label="Notifications"
+              title="Notifications"
+            >
+              <Bell size={18} />
+              {unreadCount > 0 && <span className="notif-badge">{unreadCount}</span>}
+            </button>
+            {notifOpen && (
+              <div className="notif-dropdown">
+                <div className="notif-header">
+                  <b>Notifications</b>
+                  {unreadCount > 0 && (
+                    <button type="button" onClick={markAllRead}>
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+                {notifications.length === 0 ? (
+                  <p className="notif-empty">No notifications yet.</p>
+                ) : (
+                  <div className="notif-list">
+                    {notifications.slice(0, 6).map(n => (
+                      <div key={n._id} className={`notif-item ${n.isRead ? '' : 'unread'}`}>
+                        <strong>{n.title}</strong>
+                        <p>{n.message}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
         {user?.role === 'customer' && (
           <Link className="cart-button" to="/cart">
             <ShoppingBag size={18} />

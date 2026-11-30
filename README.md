@@ -42,11 +42,14 @@ The application demonstrates a complete digital food-ordering workflow — from 
 
 | Module | Implemented functionality |
 |---|---|
-| Authentication & Profile | Customer registration, login, JWT auth, profile editing, password hashing |
-| Restaurant discovery | Browse, search by name/cuisine/description, filter by cuisine, sort (fastest/cheapest/top-rated), save favourites |
+| Authentication & Profile | Customer registration, login, JWT access & refresh token auth, profile editing, saved addresses, password hashing |
+| Restaurant discovery | Browse, search by name/cuisine/description, category strip, offers & promo deals, filter by cuisine, sort (fastest/cheapest/top-rated), save favourites |
 | Menu | Category-grouped menu, veg-only filter, real-time availability toggle, inline cart controls |
-| Cart & checkout | Add/remove items, quantity controls, delivery address (pre-filled from profile), dual payment options (cash & simulated online) |
+| Cart & checkout | Add/remove items, quantity controls, saved delivery addresses, promo coupon codes, cooking & delivery instructions, dual payment options (cash & simulated online) |
 | Orders | Place orders, view personal order history, cancel pre-confirmed orders, status timeline with expandable history |
+| Real-time updates | Socket.IO + Node.js EventEmitter broadcast live order creation, status transitions, and delivery assignments |
+| Image uploads | Multer file upload endpoints for restaurant banners and dish photos |
+| Notifications & Support | In-app notification bell with read tracking and customer support ticket system |
 | Delivery assignment | Admin assigns available delivery partners to orders |
 | Order tracking | 6-step visual progress tracker, status history with timestamps and notes |
 | Reviews | Customers review delivered orders once; reviews appear on restaurant pages with aggregated ratings |
@@ -67,7 +70,9 @@ The application demonstrates a complete digital food-ordering workflow — from 
 | **Express.js** | REST API routing, middleware pipeline and static file serving |
 | **MongoDB** | Persistent document database |
 | **Mongoose** | Schemas, refs, validation, indexes, text search, aggregation pipelines |
-| **JWT (`jsonwebtoken`)** | Stateless access tokens for authentication |
+| **JWT (`jsonwebtoken`)** | Stateless access & refresh tokens for authentication |
+| **Socket.IO & EventEmitter** | Real-time order status updates and notifications across customer, restaurant, delivery & admin |
+| **Multer** | Multipart image upload handling for restaurant banners and menu items |
 | **bcryptjs** | Password hashing and comparison |
 | **Helmet** | HTTP security headers |
 | **CORS** | Controlled cross-origin access |
