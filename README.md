@@ -307,15 +307,29 @@ Response (`200 OK`):
 |---|---|---|---|
 | GET | `/auth/me` | Get signed-in user's profile | JWT; any user |
 | PUT | `/auth/profile` | Update name, phone, default address | JWT; any user |
+| POST | `/auth/refresh` | Exchange refresh token for a new access token | Refresh Token |
+| POST | `/auth/logout` | Revoke refresh token and log out | JWT; any user |
 | POST | `/auth/favorites/:restaurantId` | Toggle restaurant favourite | JWT; any user |
+| GET | `/addresses` | List saved delivery addresses | JWT; any user |
+| POST | `/addresses` | Save a new delivery address | JWT; any user |
+| DELETE | `/addresses/:id` | Delete a saved delivery address | JWT; any user |
 | GET | `/restaurants` | Search and browse restaurants | Public |
 | GET | `/restaurants/:id` | View restaurant, menu and reviews | Public |
 | GET | `/menu?restaurantId=:id` | Browse menu items | Public |
-| POST | `/orders` | Place an order | JWT; customer |
+| GET | `/coupons` | List active promo coupons | Public |
+| POST | `/coupons/validate` | Validate a coupon code and calculate discount | JWT; any user |
+| GET | `/cart` | Get persisted user cart | JWT; any user |
+| PUT | `/cart` | Sync cart items and coupon code | JWT; any user |
+| DELETE | `/cart` | Clear persisted cart | JWT; any user |
+| POST | `/orders` | Place an order (supports `couponCode` & instructions) | JWT; customer |
 | GET | `/orders/my` | View own orders (with review status) | JWT; customer |
 | GET | `/orders/:id` | View/track a specific order | JWT; order owner |
 | PATCH | `/orders/:id/cancel` | Cancel a newly placed order | JWT; customer |
 | POST | `/reviews` | Review a delivered order | JWT; customer |
+| GET | `/notifications` | List in-app notifications | JWT; any user |
+| PATCH | `/notifications/read-all` | Mark all notifications as read | JWT; any user |
+| GET | `/support/my` | List own support tickets | JWT; any user |
+| POST | `/support` | Submit a new support ticket | JWT; any user |
 
 #### Example: Place an Order
 
@@ -380,6 +394,7 @@ The order must belong to the logged-in customer and have `status: "delivered"`. 
 | GET | `/orders/restaurant` | View orders for owned restaurants | JWT; restaurant/admin |
 | GET | `/orders/:id` | View a permitted order | JWT; owning restaurant/admin |
 | PATCH | `/orders/:id/status` | Update kitchen status | JWT; owning restaurant/admin |
+| POST | `/upload` | Upload restaurant banner or dish image (Multer) | JWT; any authenticated user |
 
 #### Example: Add a Menu Item
 
@@ -416,6 +431,7 @@ Restaurant managers can set: `confirmed`, `preparing`, `ready_for_pickup`, `canc
 | GET | `/orders/delivery` | View assigned deliveries; `?scope=active\|history\|all` | JWT; delivery/admin |
 | GET | `/orders/:id` | View an assigned order | JWT; assigned partner/admin |
 | PATCH | `/orders/:id/status` | Mark delivery progress | JWT; assigned partner/admin |
+| PATCH | `/auth/online` | Toggle delivery partner online/offline status | JWT; delivery |
 
 #### Example: Update Delivery Progress
 
