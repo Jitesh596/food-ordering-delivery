@@ -29,8 +29,9 @@ app.use(
 );
 app.use(express.json({ limit: '1mb' }));
 
-// Serve static files from public directory (images, etc.)
+// Serve static files from public directory (images, etc.) and uploaded files
 app.use(express.static(path.resolve(process.cwd(), 'public')));
+app.use('/uploads', express.static(path.resolve(process.cwd(), 'server', 'uploads')));
 
 if (process.env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));

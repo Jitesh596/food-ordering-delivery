@@ -16,6 +16,7 @@ export function AppProvider({ children }) {
     }
   });
   const [notice, setNotice] = useState(null);
+  const [lastOrderEvent, setLastOrderEvent] = useState(null);
   const socketRef = useRef(null);
 
   const notify = useCallback((message, type = 'success') => {
@@ -77,15 +78,18 @@ export function AppProvider({ children }) {
 
     // Listen for real-time order updates
     socket.on('order:new', (data) => {
+      setLastOrderEvent({ type: 'new', ...data, ts: Date.now() });
       notify(`New order ${data.orderNumber} received!`, 'info');
     });
 
     socket.on('order:statusUpdate', (data) => {
+      setLastOrderEvent({ type: 'status', ...data, ts: Date.now() });
       const statusText = data.status.replace(/_/g, ' ');
       notify(`Order ${data.orderNumber} is now: ${statusText}`, 'info');
     });
 
     socket.on('order:assigned', (data) => {
+      setLastOrderEvent({ type: 'assigned', ...data, ts: Date.now() });
       notify(`Order ${data.orderNumber} assigned to ${data.deliveryPartnerName}`, 'info');
     });
 
@@ -210,6 +214,7 @@ export function AppProvider({ children }) {
         notice,
         notify,
         clearNotice: () => setNotice(null),
+        lastOrderEvent,
         socket: socketRef
       }}
     >

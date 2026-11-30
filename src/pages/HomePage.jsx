@@ -1,9 +1,48 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Compass, Heart, Search } from 'lucide-react';
+import { Check, Compass, Heart, Search, Sparkles, Tag } from 'lucide-react';
 import { api } from '../services/api';
 import { useApp } from '../context/AppContext';
 import ImageWithFallback from '../components/ImageWithFallback';
 import RestaurantCard from '../components/RestaurantCard';
+
+const FOOD_CATEGORIES = [
+  { name: 'Pizza', image: '/images/categories/pizza.jpg', query: 'Pizza' },
+  { name: 'Burgers', image: '/images/categories/burgers.jpg', query: 'Burger' },
+  { name: 'Biryani', image: '/images/categories/biryani.jpg', query: 'Biryani' },
+  { name: 'North Indian', image: '/images/categories/north-indian.jpg', query: 'North Indian' },
+  { name: 'South Indian', image: '/images/categories/south-indian.jpg', query: 'South Indian' },
+  { name: 'Chinese', image: '/images/categories/chinese.jpg', query: 'Chinese' },
+  { name: 'Healthy Food', image: '/images/categories/healthy.jpg', query: 'Healthy' },
+  { name: 'Desserts', image: '/images/categories/desserts.jpg', query: 'Dessert' },
+  { name: 'Cakes', image: '/images/categories/cakes.jpg', query: 'Cake' },
+  { name: 'Beverages', image: '/images/categories/beverages.jpg', query: 'Beverage' },
+  { name: 'Rolls', image: '/images/categories/rolls.jpg', query: 'Roll' },
+  { name: 'Street Food', image: '/images/categories/street-food.jpg', query: 'Street' }
+];
+
+const FEATURED_OFFERS = [
+  {
+    code: 'WELCOME50',
+    title: 'Flat ₹50 OFF',
+    subtitle: 'On your first feast above ₹199',
+    image: '/images/offers/offer-biryani.jpg',
+    badge: 'NEW USER'
+  },
+  {
+    code: 'FLAT100',
+    title: 'Save ₹100',
+    subtitle: 'On family orders above ₹499',
+    image: '/images/offers/offer-pizza.jpg',
+    badge: 'MEGA DEAL'
+  },
+  {
+    code: 'FREEDEL',
+    title: 'Free Delivery',
+    subtitle: 'Zero delivery fee above ₹149',
+    image: '/images/offers/offer-burger.jpg',
+    badge: 'POPULAR'
+  }
+];
 
 export default function HomePage() {
   const { user, notify } = useApp();
@@ -20,7 +59,7 @@ export default function HomePage() {
       .then(res => setRestaurants(res.data))
       .catch(err => notify(err.message, 'error'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [notify]);
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -46,7 +85,10 @@ export default function HomePage() {
       if (cuisine !== 'All' && r.cuisine !== cuisine) return false;
       if (onlyFavorites && !favIds.has(String(r._id))) return false;
       if (!q) return true;
-      return `${r.name} ${r.cuisine} ${r.description} ${r.address}`.toLowerCase().includes(q);
+      const cuisineList = Array.isArray(r.cuisines) ? r.cuisines.join(' ') : '';
+      return `${r.name} ${r.cuisine} ${cuisineList} ${r.description} ${r.address} ${r.offersText || ''}`
+        .toLowerCase()
+        .includes(q);
     });
 
     if (sortBy === 'fastest') {
@@ -60,6 +102,23 @@ export default function HomePage() {
     }
     return list;
   }, [restaurants, cuisine, onlyFavorites, search, sortBy, user?.favorites]);
+
+  function handleCategoryClick(cat) {
+    const matchedCuisine = cuisines.find(c => c.toLowerCase() === cat.name.toLowerCase());
+    if (matchedCuisine) {
+      setCuisine(matchedCuisine);
+      setSearch('');
+    } else {
+      setCuisine('All');
+      setSearch(cat.query);
+    }
+    document.getElementById('explore-kitchens')?.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function copyCoupon(code) {
+    navigator.clipboard?.writeText(code).catch(() => {});
+    notify(`Coupon ${code} copied! Apply it at checkout.`, 'success');
+  }
 
   return (
     <>
@@ -120,7 +179,58 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="discovery-section">
+      <section className="category-strip-section">
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">CRAVINGS & CUISINES</span>
+            <h2>What&apos;s on your mind?</h2>
+          </div>
+        </div>
+        <div className="category-strip">
+          {FOOD_CATEGORIES.map(cat => (
+            <button
+              key={cat.name}
+              type="button"
+              className={`category-chip ${cuisine === cat.name || search === cat.query ? 'active' : ''}`}
+              onClick={() => handleCategoryClick(cat)}
+            >
+              <div className="category-thumb">
+                <ImageWithFallback src={cat.image} alt={cat.name} />
+              </div>
+              <span>{cat.name}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="offers-section">
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">DEALS THAT DELIGHT</span>
+            <h2>Best offers for you</h2>
+          </div>
+        </div>
+        <div className="offers-grid">
+          {FEATURED_OFFERS.map(offer => (
+            <div key={offer.code} className="offer-card" onClick={() => copyCoupon(offer.code)}>
+              <ImageWithFallback src={offer.image} alt={offer.title} />
+              <div className="offer-shade" />
+              <div className="offer-content">
+                <span className="offer-badge">
+                  <Sparkles size={11} /> {offer.badge}
+                </span>
+                <h3>{offer.title}</h3>
+                <p>{offer.subtitle}</p>
+                <span className="offer-code">
+                  <Tag size={12} /> Use code <b>{offer.code}</b>
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="discovery-section" id="explore-kitchens">
         <div className="section-heading">
           <div>
             <span className="eyebrow">A LITTLE SOMETHING FOR EVERY CRAVING</span>
@@ -166,7 +276,15 @@ export default function HomePage() {
         </div>
 
         {loading ? (
-          <div className="loading-state">Finding the good stuff…</div>
+          <div className="restaurant-grid">
+            {[1, 2, 3, 4, 5, 6].map(n => (
+              <div key={n} className="skeleton-card">
+                <div className="skeleton-img" />
+                <div className="skeleton-line wide" />
+                <div className="skeleton-line short" />
+              </div>
+            ))}
+          </div>
         ) : filtered.length ? (
           <div className="restaurant-grid">
             {filtered.map(r => (

@@ -4,6 +4,9 @@ import Restaurant from '../models/Restaurant.js';
 import MenuItem from '../models/MenuItem.js';
 import Review from '../models/Review.js';
 import User from '../models/User.js';
+import Coupon from '../models/Coupon.js';
+import Notification from '../models/Notification.js';
+import { computeCouponDiscount } from './couponController.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import eventBus from '../utils/eventBus.js';
 
@@ -14,7 +17,16 @@ const populateOrder = query =>
     .populate('assignedDeliveryPartner', 'name phone');
 
 export const createOrder = asyncHandler(async (req, res) => {
-  const { restaurantId, items, deliveryAddress, phone, paymentMethod = 'cash' } = req.body;
+  const {
+    restaurantId,
+    items,
+    deliveryAddress,
+    phone,
+    paymentMethod = 'cash',
+    couponCode = '',
+    cookingInstructions = '',
+    deliveryInstructions = ''
+  } = req.body;
   if (!restaurantId || !Array.isArray(items) || !items.length || !deliveryAddress || !phone) {
     return res.status(400).json({
       success: false,
@@ -50,16 +62,33 @@ export const createOrder = asyncHandler(async (req, res) => {
         message: 'One or more menu items are no longer available.'
       });
     }
-    subtotal += menuItem.price * qty;
+    const unitPrice = Number(requested.unitPrice) >= menuItem.price ? Number(requested.unitPrice) : menuItem.price;
+    subtotal += unitPrice * qty;
     normalizedItems.push({
       menuItem: menuItem._id,
       name: menuItem.name,
       quantity: qty,
-      unitPrice: menuItem.price
+      unitPrice,
+      customizationSummary: String(requested.customizationSummary || '').slice(0, 120)
     });
   }
 
   const deliveryFee = restaurant.deliveryFee;
+  let discount = 0;
+  let appliedCouponCode = '';
+  if (couponCode && String(couponCode).trim()) {
+    const coupon = await Coupon.findOne({ code: String(couponCode).trim().toUpperCase() });
+    const check = computeCouponDiscount(coupon, subtotal, deliveryFee);
+    if (!check.valid) {
+      return res.status(400).json({ success: false, message: check.message });
+    }
+    discount = check.discount;
+    appliedCouponCode = coupon.code;
+    coupon.usedCount += 1;
+    await coupon.save();
+  }
+
+  const total = Math.max(0, subtotal + deliveryFee - discount);
   const order = await Order.create({
     orderNumber: `QB-${Date.now().toString().slice(-8)}-${Math.floor(100 + Math.random() * 900)}`,
     customer: req.user._id,
@@ -67,13 +96,35 @@ export const createOrder = asyncHandler(async (req, res) => {
     items: normalizedItems,
     deliveryAddress,
     phone,
+    cookingInstructions: String(cookingInstructions || '').slice(0, 300),
+    deliveryInstructions: String(deliveryInstructions || '').slice(0, 300),
     subtotal,
+    discount,
+    couponCode: appliedCouponCode,
     deliveryFee,
-    total: subtotal + deliveryFee,
+    total,
+    estimatedMinutes: restaurant.deliveryMinutes || 35,
     paymentMethod,
-    paymentStatus: paymentMethod === 'mock_online' ? 'paid' : 'pending',
+    paymentStatus: ['mock_online', 'upi', 'card'].includes(paymentMethod) ? 'paid' : 'pending',
     statusHistory: [{ status: 'placed', note: 'Order placed by customer.' }]
   });
+
+  await Notification.create([
+    {
+      user: req.user._id,
+      title: 'Order placed',
+      message: `Your order ${order.orderNumber} at ${restaurant.name} has been placed.`,
+      type: 'order',
+      orderId: order._id
+    },
+    {
+      user: restaurant.owner,
+      title: 'New incoming order',
+      message: `New order ${order.orderNumber} (${normalizedItems.length} items) received.`,
+      type: 'order',
+      orderId: order._id
+    }
+  ]).catch(() => {});
 
   // Emit real-time event for new order
   eventBus.emit('order:created', {

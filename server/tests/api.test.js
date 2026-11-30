@@ -32,7 +32,9 @@ describe('QuickBite Full-Stack API Integration Tests', () => {
   before(async () => {
     const localMongod = 'C:\\Program Files\\MongoDB\\Server\\8.2\\bin\\mongod.exe';
     mongo = await MongoMemoryServer.create(
-      fs.existsSync(localMongod) ? { binary: { systemBinary: localMongod } } : undefined
+      fs.existsSync(localMongod)
+        ? { binary: { systemBinary: localMongod }, instance: { storageEngine: 'wiredTiger' } }
+        : undefined
     );
     await mongoose.connect(mongo.getUri());
     seed = await seedDatabase();
