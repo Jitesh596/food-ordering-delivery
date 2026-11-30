@@ -88,6 +88,15 @@ export const getRestaurantById = asyncHandler(async (req, res) => {
 });
 
 export const createRestaurant = asyncHandler(async (req, res) => {
+  // Support image upload via Multer
+  let imageUrl = '';
+  if (req.file) {
+    // Build relative URL for client access
+    imageUrl = `/images/restaurants/${req.file.filename}`;
+  } else if (req.body.imageUrl) {
+    imageUrl = req.body.imageUrl;
+  }
+
   const { name, cuisine, address, description, imageUrl, deliveryMinutes, deliveryFee, isOpen, owner } = req.body;
   if (!name || !cuisine || !address) {
     return res.status(400).json({ success: false, message: 'Name, cuisine and address are required.' });
