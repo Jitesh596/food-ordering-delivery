@@ -276,6 +276,44 @@ export async function seedDatabase() {
       coverImage: '/images/restaurants/dosa-plaza.jpg',
       logoUrl: '/images/dishes/masala-dosa.jpg',
       owner: owner2._id
+    },
+    {
+      name: 'Burger House',
+      cuisine: 'Burgers, Street Food, Beverages',
+      cuisines: ['Burgers', 'Street Food', 'Beverages'],
+      description: 'Double-seared smash burgers, crispy chicken fillets, loaded masala fries, and thick shakes.',
+      address: '77 Galleria Market, Sector 29',
+      city: 'Gurugram',
+      phone: '+91 98111 22007',
+      deliveryMinutes: 25,
+      deliveryFee: 25,
+      priceForTwo: 450,
+      minOrderAmount: 99,
+      isPureVeg: false,
+      offersText: '50% OFF up to ₹120 | WELCOME50',
+      imageUrl: '/images/restaurants/burger-house.jpg',
+      coverImage: '/images/restaurants/burger-house.jpg',
+      logoUrl: '/images/dishes/smash-burger.jpg',
+      owner: owner1._id
+    },
+    {
+      name: 'Sweet Treats Bakery',
+      cuisine: 'Desserts, Cakes, Ice Cream',
+      cuisines: ['Desserts', 'Cakes', 'Ice Cream', 'Beverages'],
+      description: 'Belgian chocolate truffle cakes, warm walnut brownies, artisanal gelato sundaes, and Indian sweets.',
+      address: '19 Rose Avenue, Model Town',
+      city: 'Delhi NCR',
+      phone: '+91 98111 22008',
+      deliveryMinutes: 20,
+      deliveryFee: 15,
+      priceForTwo: 350,
+      minOrderAmount: 79,
+      isPureVeg: true,
+      offersText: '20% OFF up to ₹80 | FOOD20',
+      imageUrl: '/images/restaurants/sweet-treats.jpg',
+      coverImage: '/images/restaurants/sweet-treats.jpg',
+      logoUrl: '/images/dishes/chocolate-cake.jpg',
+      owner: owner2._id
     }
   ];
 
@@ -291,7 +329,7 @@ export async function seedDatabase() {
     restaurants.push(restaurant);
   }
 
-  const [spiceHub, greenBowl, bellaPizza, wokBamboo, royalBiryani, dosaPlaza] = restaurants;
+  const [spiceHub, greenBowl, bellaPizza, wokBamboo, royalBiryani, dosaPlaza, burgerHouse, sweetTreats] = restaurants;
 
   const defaultCustom = {
     sizes: [
@@ -533,6 +571,259 @@ export async function seedDatabase() {
       description: 'Chilled espresso blended with creamy milk, cocoa dust and ice cream.',
       imageUrl: '/images/dishes/cold-coffee.jpg',
       customizations: { sizes: [{ name: 'Regular', priceDelta: 0 }, { name: 'Tall', priceDelta: 40 }], spiceLevels: [], addons: [{ name: 'Hazelnut Syrup', priceDelta: 30 }] }
+    },
+    // Extra dishes across all 8 restaurants for rich discovery
+    {
+      restaurant: spiceHub._id,
+      name: 'Smoky Tandoori Chicken (Half)',
+      category: 'North Indian',
+      price: 319,
+      isVegetarian: false,
+      isBestseller: true,
+      rating: 4.8,
+      description: 'Charcoal-roasted chicken marinated in hung curd, Kashmiri chilli and garam masala.',
+      imageUrl: '/images/dishes/tandoori-chicken.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: spiceHub._id,
+      name: 'Shahi Paneer & Butter Naan',
+      category: 'North Indian',
+      price: 259,
+      isVegetarian: true,
+      isBestseller: false,
+      rating: 4.6,
+      description: 'Creamy cashew-tomato paneer curry served with two flaky butter naans.',
+      imageUrl: '/images/dishes/naan-curry.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: spiceHub._id,
+      name: 'Crispy Samosa Chaat',
+      category: 'Street Food',
+      price: 119,
+      isVegetarian: true,
+      isBestseller: true,
+      rating: 4.7,
+      description: 'Crushed Punjabi samosa topped with spiced chole, dahi, tamarind & mint chutneys.',
+      imageUrl: '/images/dishes/samosa-chaat.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: greenBowl._id,
+      name: 'Mediterranean Caesar Salad',
+      category: 'Healthy Food',
+      price: 219,
+      isVegetarian: true,
+      isBestseller: true,
+      rating: 4.7,
+      description: 'Crisp romaine, herb croutons, cherry tomatoes, olives and parmesan dressing.',
+      imageUrl: '/images/dishes/caesar-salad.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: greenBowl._id,
+      name: 'Acai Berry Smoothie Bowl',
+      category: 'Healthy Food',
+      price: 249,
+      isVegetarian: true,
+      isBestseller: true,
+      rating: 4.8,
+      description: 'Chilled acai & mixed berry blend topped with toasted granola, banana and chia.',
+      imageUrl: '/images/dishes/berry-bowl.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: bellaPizza._id,
+      name: 'Double Pepperoni Pizza',
+      category: 'Pizza',
+      price: 389,
+      isVegetarian: false,
+      isBestseller: true,
+      rating: 4.8,
+      description: 'Loaded with crispy smoked pepperoni, aged mozzarella and oregano.',
+      imageUrl: '/images/dishes/pepperoni-pizza.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: bellaPizza._id,
+      name: 'Creamy Alfredo Penne Pasta',
+      category: 'Pizza',
+      price: 249,
+      isVegetarian: true,
+      isBestseller: false,
+      rating: 4.6,
+      description: 'Al dente penne tossed in roasted garlic parmesan cream sauce with olives & herbs.',
+      imageUrl: '/images/dishes/pasta-alfredo.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: wokBamboo._id,
+      name: 'Veg Manchurian Gravy',
+      category: 'Chinese',
+      price: 199,
+      isVegetarian: true,
+      isBestseller: true,
+      rating: 4.6,
+      description: 'Crispy vegetable dumplings simmered in spicy soy-garlic-ginger sauce.',
+      imageUrl: '/images/dishes/manchurian.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: wokBamboo._id,
+      name: 'Crispy Veg Spring Rolls (4 Pcs)',
+      category: 'Rolls',
+      price: 149,
+      isVegetarian: true,
+      isBestseller: false,
+      rating: 4.5,
+      description: 'Golden fried rolls stuffed with julienned cabbage, carrots and glass noodles.',
+      imageUrl: '/images/dishes/spring-rolls.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: royalBiryani._id,
+      name: 'Lucknowi Mutton Dum Biryani',
+      category: 'Biryani',
+      price: 369,
+      isVegetarian: false,
+      isBestseller: true,
+      rating: 4.9,
+      description: 'Melt-in-mouth slow-braised mutton cooked with saffron basmati and kewra essence.',
+      imageUrl: '/images/dishes/mutton-biryani.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: royalBiryani._id,
+      name: 'Subz Paneer Dum Biryani',
+      category: 'Biryani',
+      price: 249,
+      isVegetarian: true,
+      isBestseller: false,
+      rating: 4.6,
+      description: 'Fragrant basmati rice layered with marinated paneer, mint, saffron and crispy birista.',
+      imageUrl: '/images/dishes/veg-biryani.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: dosaPlaza._id,
+      name: 'Steamed Idli Sambar (3 Pcs)',
+      category: 'South Indian',
+      price: 99,
+      isVegetarian: true,
+      isBestseller: true,
+      rating: 4.7,
+      description: 'Pillow-soft steamed rice cakes served with piping hot drumstick sambar & 3 chutneys.',
+      imageUrl: '/images/dishes/idli-sambar.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: dosaPlaza._id,
+      name: 'Onion Tomato Uttapam',
+      category: 'South Indian',
+      price: 139,
+      isVegetarian: true,
+      isBestseller: false,
+      rating: 4.5,
+      description: 'Thick golden fermented pancake topped with caramelized onions, tomatoes and curry leaves.',
+      imageUrl: '/images/dishes/uttapam.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: burgerHouse._id,
+      name: 'Double Cheddar Smash Burger',
+      category: 'Burgers',
+      price: 229,
+      isVegetarian: false,
+      isBestseller: true,
+      rating: 4.8,
+      description: 'Two crispy-edged smashed patties, double American cheddar, pickles and house burger sauce.',
+      imageUrl: '/images/dishes/smash-burger.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: burgerHouse._id,
+      name: 'Crispy Nashville Chicken Burger',
+      category: 'Burgers',
+      price: 219,
+      isVegetarian: false,
+      isBestseller: true,
+      rating: 4.7,
+      description: 'Buttermilk fried chicken thigh glazed in hot honey spice with crunchy slaw.',
+      imageUrl: '/images/dishes/crispy-chicken-burger.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: burgerHouse._id,
+      name: 'Herb Potato & Cheese Burger',
+      category: 'Burgers',
+      price: 159,
+      isVegetarian: true,
+      isBestseller: false,
+      rating: 4.5,
+      description: 'Crispy herb-crusted veggie patty, melted cheese slice, lettuce and chipotle mayo.',
+      imageUrl: '/images/dishes/veggie-burger.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: burgerHouse._id,
+      name: 'Peri-Peri Loaded Fries',
+      category: 'Street Food',
+      price: 129,
+      isVegetarian: true,
+      isBestseller: true,
+      rating: 4.6,
+      description: 'Crispy fries drizzled with warm cheddar cheese sauce and peri-peri dust.',
+      imageUrl: '/images/dishes/masala-fries.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: sweetTreats._id,
+      name: 'Belgian Chocolate Truffle Cake',
+      category: 'Cakes',
+      price: 499,
+      isVegetarian: true,
+      isBestseller: true,
+      rating: 4.9,
+      description: '500g rich dark chocolate sponge layered with silky Belgian ganache.',
+      imageUrl: '/images/dishes/chocolate-cake.jpg',
+      customizations: { sizes: [{ name: '500g', priceDelta: 0 }, { name: '1 Kg', priceDelta: 420 }], spiceLevels: [], addons: [{ name: 'Birthday Candles & Message', priceDelta: 25 }] }
+    },
+    {
+      restaurant: sweetTreats._id,
+      name: 'Hot Fudge Brownie Sundae',
+      category: 'Ice Cream',
+      price: 189,
+      isVegetarian: true,
+      isBestseller: true,
+      rating: 4.8,
+      description: 'Warm walnut chocolate brownie topped with vanilla bean gelato and hot fudge sauce.',
+      imageUrl: '/images/dishes/ice-cream-sundae.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: sweetTreats._id,
+      name: 'Walnut Fudge Brownie',
+      category: 'Desserts',
+      price: 119,
+      isVegetarian: true,
+      isBestseller: false,
+      rating: 4.7,
+      description: 'Dense, crackly-top dark chocolate brownie studded with toasted walnuts.',
+      imageUrl: '/images/dishes/brownie.jpg',
+      customizations: defaultCustom
+    },
+    {
+      restaurant: sweetTreats._id,
+      name: 'Saffron Gulab Jamun (4 Pcs)',
+      category: 'Desserts',
+      price: 149,
+      isVegetarian: true,
+      isBestseller: true,
+      rating: 4.8,
+      description: 'Festive khoya gulab jamuns garnished with pistachios and saffron strands.',
+      imageUrl: '/images/dishes/gulab-jamun.jpg',
+      customizations: defaultCustom
     }
   ];
 
