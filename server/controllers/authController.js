@@ -1,7 +1,8 @@
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Restaurant from '../models/Restaurant.js';
-import { signToken } from '../utils/token.js';
+import MenuItem from '../models/MenuItem.js';
+import { signToken, signRefreshToken, verifyRefreshToken } from '../utils/token.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const register = asyncHandler(async (req, res) => {
@@ -16,7 +17,7 @@ export const register = asyncHandler(async (req, res) => {
   if (await User.exists({ email: normalizedEmail })) {
     return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
   }
-  // Public registration intentionally creates customer accounts only. Staff roles are provisioned by an administrator.
+  const refreshToken = signRefreshToken({ _id: new mongoose.Types.ObjectId() });
   const user = await User.create({
     name,
     email: normalizedEmail,
@@ -25,10 +26,15 @@ export const register = asyncHandler(async (req, res) => {
     defaultAddress,
     role: 'customer'
   });
+  const accessToken = signToken(user);
+  const actualRefresh = signRefreshToken(user);
+  user.refreshTokens = [actualRefresh];
+  await user.save();
+
   res.status(201).json({
     success: true,
     message: 'Account created successfully.',
-    data: { user, token: signToken(user) }
+    data: { user, token: accessToken, refreshToken: actualRefresh }
   });
 });
 
@@ -37,15 +43,49 @@ export const login = asyncHandler(async (req, res) => {
   if (!email || !password) {
     return res.status(400).json({ success: false, message: 'Email and password are required.' });
   }
-  const user = await User.findOne({ email: String(email).trim().toLowerCase() }).select('+password');
+  const user = await User.findOne({ email: String(email).trim().toLowerCase() }).select('+password +refreshTokens');
   if (!user || !(await user.comparePassword(password))) {
     return res.status(401).json({ success: false, message: 'Incorrect email or password.' });
   }
+  if (user.isActive === false) {
+    return res.status(403).json({ success: false, message: 'Your account has been deactivated. Contact support.' });
+  }
+  const accessToken = signToken(user);
+  const refreshToken = signRefreshToken(user);
+  user.refreshTokens = [...(user.refreshTokens || []).slice(-4), refreshToken];
+  await user.save();
+
   res.json({
     success: true,
     message: 'Login successful.',
-    data: { user, token: signToken(user) }
+    data: { user, token: accessToken, refreshToken }
   });
+});
+
+export const refreshAccessToken = asyncHandler(async (req, res) => {
+  const { refreshToken } = req.body;
+  if (!refreshToken) {
+    return res.status(400).json({ success: false, message: 'Refresh token is required.' });
+  }
+  try {
+    const payload = verifyRefreshToken(refreshToken);
+    const user = await User.findById(payload.id).select('+refreshTokens');
+    if (!user || user.isActive === false || !(user.refreshTokens || []).includes(refreshToken)) {
+      return res.status(401).json({ success: false, message: 'Invalid or revoked refresh token.' });
+    }
+    const newAccessToken = signToken(user);
+    res.json({ success: true, data: { token: newAccessToken } });
+  } catch {
+    return res.status(401).json({ success: false, message: 'Invalid or expired refresh token.' });
+  }
+});
+
+export const logout = asyncHandler(async (req, res) => {
+  const { refreshToken } = req.body || {};
+  if (refreshToken && req.user) {
+    await User.findByIdAndUpdate(req.user._id, { $pull: { refreshTokens: refreshToken } });
+  }
+  res.json({ success: true, message: 'Logged out successfully.' });
 });
 
 export const getMe = (req, res) => {
@@ -53,7 +93,7 @@ export const getMe = (req, res) => {
 };
 
 export const updateProfile = asyncHandler(async (req, res) => {
-  const { name, phone, defaultAddress } = req.body;
+  const { name, phone, defaultAddress, profileImage } = req.body;
   if (name !== undefined) {
     const trimmed = String(name).trim();
     if (trimmed.length < 2) {
@@ -63,8 +103,26 @@ export const updateProfile = asyncHandler(async (req, res) => {
   }
   if (phone !== undefined) req.user.phone = String(phone).trim();
   if (defaultAddress !== undefined) req.user.defaultAddress = String(defaultAddress).trim();
+  if (profileImage !== undefined) req.user.profileImage = String(profileImage).trim();
   await req.user.save();
   res.json({ success: true, message: 'Profile updated successfully.', data: { user: req.user } });
+});
+
+export const changePassword = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({ success: false, message: 'Current password and new password are required.' });
+  }
+  if (String(newPassword).length < 8) {
+    return res.status(400).json({ success: false, message: 'New password must be at least 8 characters.' });
+  }
+  const user = await User.findById(req.user._id).select('+password');
+  if (!(await user.comparePassword(currentPassword))) {
+    return res.status(401).json({ success: false, message: 'Current password is incorrect.' });
+  }
+  user.password = newPassword;
+  await user.save();
+  res.json({ success: true, message: 'Password updated successfully.' });
 });
 
 export const toggleFavorite = asyncHandler(async (req, res) => {
@@ -88,5 +146,39 @@ export const toggleFavorite = asyncHandler(async (req, res) => {
     success: true,
     message: already ? 'Removed from favourites.' : 'Saved to favourites.',
     data: { favorites: req.user.favorites }
+  });
+});
+
+export const toggleWishlist = asyncHandler(async (req, res) => {
+  const { itemId } = req.params;
+  if (!mongoose.isValidObjectId(itemId)) {
+    return res.status(400).json({ success: false, message: 'Invalid dish ID.' });
+  }
+  const exists = await MenuItem.exists({ _id: itemId });
+  if (!exists) {
+    return res.status(404).json({ success: false, message: 'Dish not found.' });
+  }
+  const current = (req.user.wishlist || []).map(id => id.toString());
+  const already = current.includes(itemId);
+  if (already) {
+    req.user.wishlist = req.user.wishlist.filter(id => id.toString() !== itemId);
+  } else {
+    req.user.wishlist.push(itemId);
+  }
+  await req.user.save();
+  res.json({
+    success: true,
+    message: already ? 'Removed from wishlist.' : 'Saved to wishlist.',
+    data: { wishlist: req.user.wishlist }
+  });
+});
+
+export const toggleOnlineStatus = asyncHandler(async (req, res) => {
+  req.user.isOnline = req.body.isOnline !== undefined ? Boolean(req.body.isOnline) : !req.user.isOnline;
+  await req.user.save();
+  res.json({
+    success: true,
+    message: req.user.isOnline ? 'You are now Online.' : 'You are now Offline.',
+    data: { isOnline: req.user.isOnline }
   });
 });
