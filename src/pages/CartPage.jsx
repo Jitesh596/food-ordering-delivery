@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingCart, Store, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, MapPin, Minus, Plus, ShoppingCart, Store, Tag, Trash2, X } from 'lucide-react';
 import { api, money } from '../services/api';
 import { useApp } from '../context/AppContext';
 import ImageWithFallback from '../components/ImageWithFallback';
@@ -8,8 +8,15 @@ import ImageWithFallback from '../components/ImageWithFallback';
 export default function CartPage() {
   const { user, cartItems, changeQty, clearCart, notify } = useApp();
   const [address, setAddress] = useState(user?.defaultAddress || '');
+  const [savedAddresses, setSavedAddresses] = useState([]);
   const [phone, setPhone] = useState(user?.phone || '');
   const [paymentMethod, setPaymentMethod] = useState('cash');
+  const [cookingInstructions, setCookingInstructions] = useState('');
+  const [deliveryInstructions, setDeliveryInstructions] = useState('');
+  const [coupons, setCoupons] = useState([]);
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
 
@@ -18,10 +25,50 @@ export default function CartPage() {
     if (user?.phone && !phone) setPhone(user.phone);
   }, [user]);
 
+  useEffect(() => {
+    api('/addresses')
+      .then(res => {
+        setSavedAddresses(res.data || []);
+        const def = (res.data || []).find(a => a.isDefault);
+        if (def && !address) {
+          setAddress(`${def.street}, ${def.city} - ${def.pincode}`);
+        }
+      })
+      .catch(() => {});
+    api('/coupons')
+      .then(res => setCoupons(res.data || []))
+      .catch(() => {});
+  }, []);
+
   const restaurant = cartItems[0]?.restaurant;
   const subtotal = cartItems.reduce((sum, row) => sum + row.price * row.quantity, 0);
   const deliveryFee = restaurant?.deliveryFee || 0;
-  const total = subtotal + deliveryFee;
+  const discount = appliedCoupon ? appliedCoupon.discount : 0;
+  const total = Math.max(0, subtotal + deliveryFee - discount);
+
+  async function applyCoupon(codeToApply) {
+    const code = String(codeToApply || couponInput).trim().toUpperCase();
+    if (!code) return;
+    setApplyingCoupon(true);
+    try {
+      const res = await api('/coupons/validate', {
+        method: 'POST',
+        body: JSON.stringify({ code, subtotal, deliveryFee })
+      });
+      setAppliedCoupon({ code: res.data.coupon.code, discount: res.data.discount, title: res.data.coupon.title });
+      setCouponInput(res.data.coupon.code);
+      notify(res.message, 'success');
+    } catch (error) {
+      notify(error.message, 'error');
+    } finally {
+      setApplyingCoupon(false);
+    }
+  }
+
+  function removeCoupon() {
+    setAppliedCoupon(null);
+    setCouponInput('');
+  }
 
   async function placeOrder(e) {
     e.preventDefault();
@@ -39,7 +86,10 @@ export default function CartPage() {
           items: cartItems.map(row => ({ menuItemId: row._id, quantity: row.quantity })),
           deliveryAddress: address,
           phone,
-          paymentMethod
+          paymentMethod,
+          couponCode: appliedCoupon?.code || '',
+          cookingInstructions,
+          deliveryInstructions
         })
       });
       clearCart();
@@ -108,11 +158,75 @@ export default function CartPage() {
               </div>
             ))}
           </div>
+
+          <div className="coupon-panel">
+            <div className="coupon-header">
+              <Tag size={16} />
+              <b>Apply promo coupon</b>
+            </div>
+            <div className="coupon-input-row">
+              <input
+                value={couponInput}
+                onChange={e => setCouponInput(e.target.value.toUpperCase())}
+                placeholder="Enter code (e.g. WELCOME50)"
+                disabled={Boolean(appliedCoupon)}
+              />
+              {appliedCoupon ? (
+                <button type="button" className="button outline small" onClick={removeCoupon}>
+                  <X size={14} /> Remove
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="button dark small"
+                  onClick={() => applyCoupon()}
+                  disabled={applyingCoupon || !couponInput.trim()}
+                >
+                  {applyingCoupon ? 'Checking…' : 'Apply'}
+                </button>
+              )}
+            </div>
+            {coupons.length > 0 && !appliedCoupon && (
+              <div className="coupon-chips">
+                {coupons.slice(0, 4).map(c => (
+                  <button
+                    key={c._id}
+                    type="button"
+                    className="coupon-chip"
+                    onClick={() => applyCoupon(c.code)}
+                  >
+                    <b>{c.code}</b> · {c.title}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </section>
 
         <aside className="checkout-card">
           <h2>Delivery details</h2>
           <form onSubmit={placeOrder} className="form-stack">
+            {savedAddresses.length > 0 && (
+              <div className="saved-address-pills">
+                <span className="field-label">Saved addresses</span>
+                <div className="address-chip-row">
+                  {savedAddresses.map(addr => {
+                    const formatted = `${addr.street}${addr.landmark ? `, ${addr.landmark}` : ''}, ${addr.city} - ${addr.pincode}`;
+                    return (
+                      <button
+                        key={addr._id}
+                        type="button"
+                        className={`address-chip ${address === formatted ? 'active' : ''}`}
+                        onClick={() => setAddress(formatted)}
+                      >
+                        <MapPin size={12} /> {addr.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <label>
               Delivery address
               <textarea
@@ -130,6 +244,22 @@ export default function CartPage() {
                 onChange={e => setPhone(e.target.value)}
                 placeholder="Your contact number"
                 required
+              />
+            </label>
+            <label>
+              Cooking instructions (optional)
+              <input
+                value={cookingInstructions}
+                onChange={e => setCookingInstructions(e.target.value)}
+                placeholder="Less spicy, no onions, extra cutlery…"
+              />
+            </label>
+            <label>
+              Delivery instructions (optional)
+              <input
+                value={deliveryInstructions}
+                onChange={e => setDeliveryInstructions(e.target.value)}
+                placeholder="Leave at door, call on arrival…"
               />
             </label>
 
@@ -154,8 +284,8 @@ export default function CartPage() {
                 onChange={e => setPaymentMethod(e.target.value)}
               />
               <span>
-                <b>Demo online payment</b>
-                <small>Simulated payment for project demo</small>
+                <b>Demo online payment (UPI / Card)</b>
+                <small>Simulated instant payment for project demo</small>
               </span>
             </label>
 
@@ -168,6 +298,12 @@ export default function CartPage() {
                 <span>Delivery fee</span>
                 <b>{money(deliveryFee)}</b>
               </div>
+              {discount > 0 && (
+                <div className="bill-discount">
+                  <span>Coupon ({appliedCoupon.code})</span>
+                  <b>-{money(discount)}</b>
+                </div>
+              )}
               <div className="bill-total">
                 <span>Total</span>
                 <b>{money(total)}</b>

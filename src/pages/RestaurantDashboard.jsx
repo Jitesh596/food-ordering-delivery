@@ -26,7 +26,7 @@ const emptyRestaurant = {
 };
 
 export default function RestaurantDashboard() {
-  const { user, notify } = useApp();
+  const { user, notify, lastOrderEvent, socket } = useApp();
   const [tab, setTab] = useState('orders');
   const [orders, setOrders] = useState([]);
   const [restaurants, setRestaurants] = useState([]);
@@ -39,6 +39,30 @@ export default function RestaurantDashboard() {
   const [editingItemId, setEditingItemId] = useState(null);
   const [restForm, setRestForm] = useState(emptyRestaurant);
   const [creatingNewRest, setCreatingNewRest] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  async function uploadImageFile(file, onSuccess) {
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+      const token = localStorage.getItem('quickbite_token');
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Image upload failed.');
+      onSuccess(data.data.url);
+      notify('Image uploaded successfully.', 'success');
+    } catch (error) {
+      notify(error.message, 'error');
+    } finally {
+      setUploadingImage(false);
+    }
+  }
 
   async function loadWorkspace() {
     setLoading(true);
@@ -60,7 +84,13 @@ export default function RestaurantDashboard() {
 
   useEffect(() => {
     loadWorkspace();
-  }, [user._id]);
+  }, [user._id, lastOrderEvent?.ts]);
+
+  useEffect(() => {
+    if (socket?.current && restaurants.length) {
+      restaurants.forEach(r => socket.current.emit('join:restaurant', r._id));
+    }
+  }, [restaurants, socket]);
 
   useEffect(() => {
     const rest = restaurants.find(r => r._id === selectedRestId);
@@ -309,11 +339,17 @@ export default function RestaurantDashboard() {
                 />
               </label>
               <label>
-                Image URL (optional)
+                Dish image (upload or URL)
                 <input
                   value={itemForm.imageUrl}
                   onChange={e => setItemForm({ ...itemForm, imageUrl: e.target.value })}
-                  placeholder="https://…"
+                  placeholder="/images/dishes/… or upload below"
+                />
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={uploadingImage}
+                  onChange={e => uploadImageFile(e.target.files?.[0], url => setItemForm(prev => ({ ...prev, imageUrl: url })))}
                 />
               </label>
               <div className="checkbox-row">
@@ -458,11 +494,17 @@ export default function RestaurantDashboard() {
               />
             </label>
             <label>
-              Banner image URL
+              Banner image (upload or URL)
               <input
                 value={restForm.imageUrl}
                 onChange={e => setRestForm({ ...restForm, imageUrl: e.target.value })}
-                placeholder="https://…"
+                placeholder="/images/restaurants/… or upload below"
+              />
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={uploadingImage}
+                onChange={e => uploadImageFile(e.target.files?.[0], url => setRestForm(prev => ({ ...prev, imageUrl: url })))}
               />
             </label>
             <label>

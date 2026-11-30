@@ -7,7 +7,7 @@ import OrderCard from '../components/OrderCard';
 import ReviewModal from '../components/ReviewModal';
 
 export default function OrdersPage() {
-  const { user, notify } = useApp();
+  const { user, notify, lastOrderEvent } = useApp();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [reviewOrder, setReviewOrder] = useState(null);
@@ -26,7 +26,7 @@ export default function OrdersPage() {
 
   useEffect(() => {
     if (user?.role === 'customer') loadOrders();
-  }, [user?._id]);
+  }, [user?._id, lastOrderEvent?.ts]);
 
   async function cancelOrder(orderId) {
     try {

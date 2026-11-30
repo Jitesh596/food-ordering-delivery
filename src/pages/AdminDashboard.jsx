@@ -15,7 +15,7 @@ import { useApp } from '../context/AppContext';
 import OrderCard from '../components/OrderCard';
 
 export default function AdminDashboard() {
-  const { user, notify } = useApp();
+  const { user, notify, lastOrderEvent } = useApp();
   const [tab, setTab] = useState('overview');
   const [stats, setStats] = useState(null);
   const [dailyAnalytics, setDailyAnalytics] = useState([]);
@@ -71,7 +71,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     loadAll();
-  }, [user._id]);
+  }, [user._id, lastOrderEvent?.ts]);
 
   async function updateStatus(id, status) {
     try {

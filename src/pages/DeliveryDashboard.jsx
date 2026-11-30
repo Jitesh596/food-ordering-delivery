@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext';
 import OrderCard from '../components/OrderCard';
 
 export default function DeliveryDashboard() {
-  const { user, notify } = useApp();
+  const { user, setUser, notify, lastOrderEvent } = useApp();
   const [scope, setScope] = useState('active');
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -24,7 +24,17 @@ export default function DeliveryDashboard() {
 
   useEffect(() => {
     loadDeliveries(scope);
-  }, [user._id, scope]);
+  }, [user._id, scope, lastOrderEvent?.ts]);
+
+  async function toggleOnline() {
+    try {
+      const res = await api('/auth/online', { method: 'PATCH', body: JSON.stringify({}) });
+      setUser(prev => (prev ? { ...prev, isOnline: res.data.isOnline } : prev));
+      notify(res.message, 'success');
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  }
 
   async function updateStatus(id, status) {
     try {
@@ -50,9 +60,18 @@ export default function DeliveryDashboard() {
           <h1 className="page-title">Delivery queue</h1>
           <p className="muted">Welcome back, {user.name}. View pickup locations and complete runs.</p>
         </div>
-        <button className="button outline small" onClick={() => loadDeliveries(scope)}>
-          Refresh <Compass size={15} />
-        </button>
+        <div className="header-actions">
+          <button
+            type="button"
+            className={`button small ${user.isOnline !== false ? 'primary' : 'outline'}`}
+            onClick={toggleOnline}
+          >
+            {user.isOnline !== false ? '● Online' : '○ Offline'}
+          </button>
+          <button className="button outline small" onClick={() => loadDeliveries(scope)}>
+            Refresh <Compass size={15} />
+          </button>
+        </div>
       </div>
 
       <div className="tab-bar">
