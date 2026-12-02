@@ -143,7 +143,9 @@ describe('QuickBite Full-Stack API Integration Tests', () => {
     assert.equal(orderRes.status, 201);
     createdOrderId = orderRes.body.data._id;
     assert.equal(orderRes.body.data.subtotal, menuItem.price * 2);
-    assert.equal(orderRes.body.data.total, menuItem.price * 2 + spiceHub.deliveryFee);
+    const expectedTax = Math.round(menuItem.price * 2 * 0.05);
+    assert.equal(orderRes.body.data.tax, expectedTax);
+    assert.equal(orderRes.body.data.total, menuItem.price * 2 + spiceHub.deliveryFee + expectedTax);
 
     // 2. Restaurant manager confirms, prepares, marks ready
     for (const status of ['confirmed', 'preparing', 'ready_for_pickup']) {
@@ -205,5 +207,73 @@ describe('QuickBite Full-Stack API Integration Tests', () => {
     });
     assert.equal(analytics.status, 200);
     assert.ok(Array.isArray(analytics.body.data));
+  });
+
+  it('Catalogue has >= 20 restaurants, >= 100 dishes, >= 15 categories and supports discovery filters & selection', async () => {
+    const [restRes, catRes, menuRes] = await Promise.all([
+      request('/restaurants?limit=50'),
+      request('/restaurants/categories'),
+      request('/menu?limit=200')
+    ]);
+    assert.equal(restRes.status, 200);
+    assert.ok(restRes.body.data.length >= 20, `Expected >=20 restaurants, got ${restRes.body.data.length}`);
+    assert.ok(catRes.body.data.length >= 15, `Expected >=15 categories, got ${catRes.body.data.length}`);
+    assert.ok(menuRes.body.data.length >= 100, `Expected >=100 menu items, got ${menuRes.body.data.length}`);
+
+    // Verify 10 distinct restaurants return their own restaurant details & menu
+    for (const r of restRes.body.data.slice(0, 10)) {
+      const detail = await request(`/restaurants/${r._id}`);
+      assert.equal(detail.status, 200);
+      assert.equal(detail.body.data.restaurant._id, r._id);
+      assert.ok(detail.body.data.menu.length >= 3);
+      assert.ok(detail.body.data.menu.every(m => m.restaurant === r._id));
+    }
+
+    // Verify search & filters
+    const vegRes = await request('/restaurants?pureVeg=true');
+    assert.equal(vegRes.status, 200);
+    assert.ok(vegRes.body.data.length >= 3);
+    assert.ok(vegRes.body.data.every(r => r.isPureVeg === true));
+
+    const biryaniSearch = await request('/restaurants?search=Biryani');
+    assert.equal(biryaniSearch.status, 200);
+    assert.ok(biryaniSearch.body.data.length >= 2);
+  });
+
+  it('Supports forgot-password, reset-password, owner analytics, and delivery earnings', async () => {
+    const forgot = await request('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'diner@example.com' })
+    });
+    assert.equal(forgot.status, 200);
+    assert.ok(forgot.body.data?.resetCode);
+
+    const reset = await request('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: 'diner@example.com',
+        resetCode: forgot.body.data.resetCode,
+        newPassword: 'NewPassword123!'
+      })
+    });
+    assert.equal(reset.status, 200);
+
+    const relogin = await request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'diner@example.com', password: 'NewPassword123!' })
+    });
+    assert.equal(relogin.status, 200);
+
+    const ownerAna = await request('/orders/restaurant/analytics', {
+      headers: { Authorization: `Bearer ${restaurantToken}` }
+    });
+    assert.equal(ownerAna.status, 200);
+    assert.ok(ownerAna.body.data.totalOrders >= 1);
+
+    const delEarn = await request('/orders/delivery/earnings', {
+      headers: { Authorization: `Bearer ${deliveryToken}` }
+    });
+    assert.equal(delEarn.status, 200);
+    assert.ok(delEarn.body.data.completedDeliveries >= 1);
   });
 });

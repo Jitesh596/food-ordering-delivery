@@ -1,6 +1,6 @@
-# QuickBite — Food Ordering & Delivery System
+# Foodie — Food Ordering & Delivery System
 
-QuickBite is a **full-stack food ordering and delivery** capstone project built with **React 18, Vite, Express.js, and MongoDB**. Customers discover neighbourhood restaurants, browse menus, build a cart, place orders and track delivery progress in real time. Restaurant managers process kitchen orders, delivery partners complete assigned runs, and administrators oversee the entire platform from a single dashboard.
+**Foodie** (*Good Food. Great Mood. Delivered.*) is a **full-stack food ordering and delivery** capstone project built with **React 18, Vite, Express.js, Socket.IO, and MongoDB**. Customers discover 22+ neighbourhood restaurants, browse 115+ freshly prepared dishes across 19 food categories, build a cart with customizations & promo coupons, place orders, and track delivery progress in real time across 7 status stages. Restaurant owners process kitchen orders and view sales analytics, delivery partners manage assigned runs and earnings, and administrators oversee the entire platform from a single dashboard.
 
 > **Monorepo structure** — one `npm install`, one `npm run dev`. The Vite dev-server proxies `/api` to the Express backend, so both run with a single command via `concurrently`.
 
@@ -171,12 +171,12 @@ All demo accounts use password: **`Password123!`**
 
 | Role | Email | Description |
 |---|---|---|
-| Admin | `admin@quickbite.dev` | Full platform access — metrics, dispatch, user/restaurant management |
-| Customer | `customer@quickbite.dev` | Browse, order, track, review |
-| Restaurant Manager | `restaurant@quickbite.dev` | Owns Spice Hub & Bella Pizza — manage menu, process orders |
-| Restaurant Manager 2 | `green@quickbite.dev` | Owns Green Bowl Kitchen & Wok & Bamboo |
-| Delivery Partner | `delivery@quickbite.dev` | View assigned runs, update delivery status |
-| Delivery Partner 2 | `riya.delivery@quickbite.dev` | Additional delivery account for assignment testing |
+| Admin | `admin@foodie.dev` | Full platform access — metrics, dispatch, user/restaurant/coupon management, review moderation |
+| Customer | `customer@foodie.dev` | Browse 22+ restaurants, filter/sort, customize dishes, order, track, review |
+| Restaurant Owner | `restaurant@foodie.dev` | Manage owned restaurants, menu CRUD, incoming orders, sales analytics |
+| Delivery Partner | `delivery@foodie.dev` | View & accept assigned runs, update pickup/delivery status, track earnings |
+
+*(Legacy `@quickbite.dev` demo accounts are also seeded for backward compatibility with automated test suites.)*
 
 ### 6. Run tests
 
@@ -240,9 +240,13 @@ Content-Type: application/json
 | GET | `/health` | API health check |
 | POST | `/auth/register` | Register a customer account |
 | POST | `/auth/login` | Sign in and receive a JWT |
-| GET | `/restaurants` | List restaurants; supports `search`, `cuisine`, `page`, `limit` query params |
+| POST | `/auth/forgot-password` | Generate a 15-minute password reset code |
+| POST | `/auth/reset-password` | Reset password using email and reset code |
+| GET | `/restaurants/categories` | List all active food categories (19 categories) |
+| GET | `/restaurants` | List restaurants; supports `search`, `cuisine`, `category`, `city`, `pureVeg`, `nonVeg`, `minRating`, `maxDeliveryMinutes`, `hasOffers`, `openNow`, `sort`, `page`, `limit` |
 | GET | `/restaurants/:id` | Restaurant details with menu, reviews and aggregated rating |
-| GET | `/menu` | List menu items; supports `restaurantId`, `category`, `vegetarian`, `available` query params |
+| GET | `/restaurants/:id/menu` | Restaurant details and complete menu items |
+| GET | `/menu` | List menu items; supports `restaurantId`, `category`, `vegetarian`, `bestseller`, `search`, `sort`, `limit`, `available` |
 | GET | `/reviews/restaurant/:restaurantId` | List restaurant reviews |
 
 #### Example: Customer Registration
@@ -310,6 +314,7 @@ Response (`200 OK`):
 | POST | `/auth/refresh` | Exchange refresh token for a new access token | Refresh Token |
 | POST | `/auth/logout` | Revoke refresh token and log out | JWT; any user |
 | POST | `/auth/favorites/:restaurantId` | Toggle restaurant favourite | JWT; any user |
+| POST | `/auth/wishlist/:itemId` | Toggle dish in customer wishlist | JWT; any user |
 | GET | `/addresses` | List saved delivery addresses | JWT; any user |
 | POST | `/addresses` | Save a new delivery address | JWT; any user |
 | DELETE | `/addresses/:id` | Delete a saved delivery address | JWT; any user |
@@ -392,6 +397,7 @@ The order must belong to the logged-in customer and have `status: "delivered"`. 
 | PUT | `/menu/:id` | Update menu item or availability | JWT; owner/admin |
 | DELETE | `/menu/:id` | Delete a menu item | JWT; owner/admin |
 | GET | `/orders/restaurant` | View orders for owned restaurants | JWT; restaurant/admin |
+| GET | `/orders/restaurant/analytics` | Sales summary, revenue, avg rating & top dishes | JWT; restaurant/admin |
 | GET | `/orders/:id` | View a permitted order | JWT; owning restaurant/admin |
 | PATCH | `/orders/:id/status` | Update kitchen status | JWT; owning restaurant/admin |
 | POST | `/upload` | Upload restaurant banner or dish image (Multer) | JWT; any authenticated user |
@@ -429,8 +435,10 @@ Restaurant managers can set: `confirmed`, `preparing`, `ready_for_pickup`, `canc
 | Method | Endpoint | Purpose | Auth |
 |---|---|---|---|
 | GET | `/orders/delivery` | View assigned deliveries; `?scope=active\|history\|all` | JWT; delivery/admin |
+| GET | `/orders/delivery/earnings` | Aggregated completed runs, active runs & earnings | JWT; delivery/admin |
+| PATCH | `/orders/:id/accept-delivery` | Accept an assigned delivery task | JWT; delivery |
 | GET | `/orders/:id` | View an assigned order | JWT; assigned partner/admin |
-| PATCH | `/orders/:id/status` | Mark delivery progress | JWT; assigned partner/admin |
+| PATCH | `/orders/:id/status` | Mark delivery progress (`picked_up`, `out_for_delivery`, `delivered`) | JWT; assigned partner/admin |
 | PATCH | `/auth/online` | Toggle delivery partner online/offline status | JWT; delivery |
 
 #### Example: Update Delivery Progress
@@ -454,6 +462,13 @@ Delivery partners can set: `picked_up`, `delivered`.
 | GET | `/admin/users` | List users; supports `?role=` and `?search=` | JWT; admin |
 | POST | `/admin/users` | Create a staff account (restaurant/delivery/admin) | JWT; admin |
 | PATCH | `/admin/users/:id/role` | Change a user's role | JWT; admin |
+| PATCH | `/admin/users/:id/status` | Activate or deactivate a user account | JWT; admin |
+| PATCH | `/restaurants/:id/approval` | Approve, reject, or suspend a restaurant | JWT; admin |
+| GET | `/admin/reviews` | List customer reviews for moderation | JWT; admin |
+| DELETE | `/admin/reviews/:id` | Remove an inappropriate review | JWT; admin |
+| POST / DELETE | `/admin/categories` / `/:id` | Create or delete food categories | JWT; admin |
+| GET / POST / PUT / DELETE | `/coupons/all`, `/coupons/*` | Manage promo coupons | JWT; admin |
+| GET / PATCH | `/support`, `/support/:id` | View and resolve customer support tickets | JWT; admin |
 | GET | `/admin/delivery-partners` | List delivery-partner accounts for assignment | JWT; admin |
 | PATCH | `/orders/:id/assign` | Assign a delivery partner to an order | JWT; admin |
 | GET | `/orders/restaurant` | View all platform orders | JWT; admin |

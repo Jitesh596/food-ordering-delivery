@@ -23,8 +23,20 @@ export default function AdminDashboard() {
   const [partners, setPartners] = useState([]);
   const [restaurants, setRestaurants] = useState([]);
   const [users, setUsers] = useState([]);
+  const [coupons, setCoupons] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [tickets, setTickets] = useState([]);
   const [roleFilter, setRoleFilter] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [newCoupon, setNewCoupon] = useState({
+    code: '',
+    title: '',
+    description: '',
+    discountType: 'percent',
+    discountValue: 20,
+    maxDiscount: 100,
+    minOrderValue: 199
+  });
 
   const [staff, setStaff] = useState({
     name: '',
@@ -48,13 +60,16 @@ export default function AdminDashboard() {
   async function loadAll() {
     setLoading(true);
     try {
-      const [dashRes, ordRes, partRes, restRes, userRes, dailyRes] = await Promise.all([
+      const [dashRes, ordRes, partRes, restRes, userRes, dailyRes, coupRes, revRes, tickRes] = await Promise.all([
         api('/admin/dashboard'),
         api('/orders/restaurant'),
         api('/admin/delivery-partners'),
         api('/restaurants/mine'),
         api('/admin/users'),
-        api('/admin/analytics/daily-orders')
+        api('/admin/analytics/daily-orders'),
+        api('/coupons/all').catch(() => ({ data: [] })),
+        api('/admin/reviews').catch(() => ({ data: [] })),
+        api('/support').catch(() => ({ data: [] }))
       ]);
       setStats(dashRes.data);
       setOrders(ordRes.data);
@@ -62,6 +77,9 @@ export default function AdminDashboard() {
       setRestaurants(restRes.data);
       setUsers(userRes.data);
       setDailyAnalytics(dailyRes.data);
+      setCoupons(coupRes.data || []);
+      setReviews(revRes.data || []);
+      setTickets(tickRes.data || []);
     } catch (error) {
       notify(error.message, 'error');
     } finally {
@@ -170,6 +188,74 @@ export default function AdminDashboard() {
     }
   }
 
+  async function updateApproval(id, approvalStatus) {
+    try {
+      await api(`/restaurants/${id}/approval`, {
+        method: 'PATCH',
+        body: JSON.stringify({ approvalStatus })
+      });
+      notify(`Restaurant ${approvalStatus}.`, 'success');
+      loadAll();
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  }
+
+  async function toggleUserActive(id) {
+    try {
+      const res = await api(`/admin/users/${id}/status`, { method: 'PATCH', body: JSON.stringify({}) });
+      notify(res.message, 'success');
+      loadAll();
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  }
+
+  async function createCoupon(e) {
+    e.preventDefault();
+    try {
+      await api('/coupons', { method: 'POST', body: JSON.stringify(newCoupon) });
+      notify('Coupon created!', 'success');
+      setNewCoupon({ code: '', title: '', description: '', discountType: 'percent', discountValue: 20, maxDiscount: 100, minOrderValue: 199 });
+      loadAll();
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  }
+
+  async function deleteCoupon(id) {
+    try {
+      await api(`/coupons/${id}`, { method: 'DELETE' });
+      notify('Coupon deleted.', 'success');
+      loadAll();
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  }
+
+  async function deleteReview(id) {
+    try {
+      await api(`/admin/reviews/${id}`, { method: 'DELETE' });
+      notify('Review removed.', 'success');
+      loadAll();
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  }
+
+  async function resolveTicket(id) {
+    try {
+      await api(`/support/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'resolved', adminReply: 'Resolved by Foodie Admin team.' })
+      });
+      notify('Ticket marked resolved.', 'success');
+      loadAll();
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  }
+
   const visibleUsers = roleFilter === 'all' ? users : users.filter(u => u.role === roleFilter);
   const restaurantOwners = users.filter(u => ['restaurant', 'admin'].includes(u.role));
 
@@ -177,9 +263,9 @@ export default function AdminDashboard() {
     <main className="page-content dashboard-page">
       <div className="dashboard-heading">
         <div>
-          <span className="eyebrow">YOUR QUICKBITE WORKSPACE</span>
+          <span className="eyebrow">FOODIE ADMIN WORKSPACE</span>
           <h1 className="page-title">Platform overview</h1>
-          <p className="muted">Welcome back, {user.name}. Monitor metrics, dispatch orders and manage roles.</p>
+          <p className="muted">Welcome back, {user.name}. Monitor metrics, dispatch orders, approve kitchens and manage roles.</p>
         </div>
         <button className="button outline small" onClick={loadAll}>
           Refresh <Compass size={15} />
@@ -234,6 +320,12 @@ export default function AdminDashboard() {
         </button>
         <button className={`tab-btn ${tab === 'users' ? 'active' : ''}`} onClick={() => setTab('users')}>
           Users & roles ({users.length})
+        </button>
+        <button className={`tab-btn ${tab === 'coupons' ? 'active' : ''}`} onClick={() => setTab('coupons')}>
+          Coupons ({coupons.length})
+        </button>
+        <button className={`tab-btn ${tab === 'moderation' ? 'active' : ''}`} onClick={() => setTab('moderation')}>
+          Reviews & Support
         </button>
       </div>
 
@@ -408,6 +500,15 @@ export default function AdminDashboard() {
                     </div>
                   </div>
                   <div className="manage-actions">
+                    <select
+                      value={rest.approvalStatus || 'approved'}
+                      onChange={e => updateApproval(rest._id, e.target.value)}
+                    >
+                      <option value="approved">Approved</option>
+                      <option value="pending">Pending</option>
+                      <option value="rejected">Rejected</option>
+                      <option value="suspended">Suspended</option>
+                    </select>
                     <button
                       type="button"
                       className="button outline small"
@@ -513,12 +614,157 @@ export default function AdminDashboard() {
                       <option value="delivery">Delivery</option>
                       <option value="admin">Admin</option>
                     </select>
+                    <button
+                      type="button"
+                      className="button outline small"
+                      disabled={u._id === user._id}
+                      onClick={() => toggleUserActive(u._id)}
+                    >
+                      {u.isActive === false ? 'Activate' : 'Deactivate'}
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
           </section>
         </>
+      )}
+
+      {tab === 'coupons' && (
+        <div className="two-col-panel">
+          <section className="dashboard-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="eyebrow">PROMO ENGINE</span>
+                <h2>Create coupon</h2>
+              </div>
+            </div>
+            <form onSubmit={createCoupon} className="form-stack">
+              <label>
+                Code
+                <input
+                  value={newCoupon.code}
+                  onChange={e => setNewCoupon({ ...newCoupon, code: e.target.value.toUpperCase() })}
+                  placeholder="FOODIE30"
+                  required
+                />
+              </label>
+              <label>
+                Title
+                <input
+                  value={newCoupon.title}
+                  onChange={e => setNewCoupon({ ...newCoupon, title: e.target.value })}
+                  placeholder="30% OFF up to ₹100"
+                  required
+                />
+              </label>
+              <label>
+                Description
+                <input
+                  value={newCoupon.description}
+                  onChange={e => setNewCoupon({ ...newCoupon, description: e.target.value })}
+                  placeholder="Valid on orders above ₹199"
+                />
+              </label>
+              <div className="two-col-inputs">
+                <label>
+                  Type
+                  <select
+                    value={newCoupon.discountType}
+                    onChange={e => setNewCoupon({ ...newCoupon, discountType: e.target.value })}
+                  >
+                    <option value="percent">Percent (%)</option>
+                    <option value="flat">Flat (₹)</option>
+                    <option value="free_delivery">Free Delivery</option>
+                  </select>
+                </label>
+                <label>
+                  Value
+                  <input
+                    type="number"
+                    value={newCoupon.discountValue}
+                    onChange={e => setNewCoupon({ ...newCoupon, discountValue: Number(e.target.value) })}
+                  />
+                </label>
+              </div>
+              <button className="button primary">
+                <Plus size={15} /> Create Coupon
+              </button>
+            </form>
+          </section>
+
+          <section className="dashboard-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="eyebrow">ACTIVE &amp; SAVED</span>
+                <h2>Manage coupons ({coupons.length})</h2>
+              </div>
+            </div>
+            <div className="manage-list">
+              {coupons.map(c => (
+                <div key={c._id} className="manage-row">
+                  <div>
+                    <strong>{c.code}</strong> · {c.title}
+                    <div className="muted">Min order: {money(c.minOrderValue)} · Used: {c.usedCount || 0}</div>
+                  </div>
+                  <button type="button" className="icon-button danger" onClick={() => deleteCoupon(c._id)}>
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {tab === 'moderation' && (
+        <div className="two-col-panel">
+          <section className="dashboard-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="eyebrow">MODERATION</span>
+                <h2>Customer reviews ({reviews.length})</h2>
+              </div>
+            </div>
+            <div className="manage-list">
+              {reviews.map(r => (
+                <div key={r._id} className="manage-row">
+                  <div>
+                    <strong>{r.restaurant?.name}</strong> · ★ {r.rating} by {r.customer?.name}
+                    <div className="muted">{r.comment}</div>
+                  </div>
+                  <button type="button" className="icon-button danger" onClick={() => deleteReview(r._id)}>
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="dashboard-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="eyebrow">HELPDESK</span>
+                <h2>Support tickets ({tickets.length})</h2>
+              </div>
+            </div>
+            <div className="manage-list">
+              {tickets.map(t => (
+                <div key={t._id} className="manage-row">
+                  <div>
+                    <strong>{t.subject}</strong> · <span className="muted">{t.status}</span>
+                    <div className="muted">{t.message}</div>
+                  </div>
+                  {t.status !== 'resolved' && (
+                    <button type="button" className="button outline small" onClick={() => resolveTicket(t._id)}>
+                      Resolve
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
       )}
     </main>
   );
