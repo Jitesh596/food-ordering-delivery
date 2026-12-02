@@ -1,8 +1,16 @@
 import { useState } from 'react';
-import { Bike, Check, ChevronDown, ChevronUp, MapPin, Phone, Star } from 'lucide-react';
+import { Bike, Check, ChevronDown, ChevronUp, MapPin, Phone, RotateCcw, Star } from 'lucide-react';
 import { money, prettyStatus } from '../services/api';
 
-const statusSteps = ['placed', 'confirmed', 'preparing', 'ready_for_pickup', 'picked_up', 'delivered'];
+const statusSteps = [
+  'placed',
+  'confirmed',
+  'preparing',
+  'ready_for_pickup',
+  'picked_up',
+  'out_for_delivery',
+  'delivered'
+];
 
 export default function OrderCard({
   order,
@@ -12,6 +20,7 @@ export default function OrderCard({
   onAssign,
   onCancel,
   onReview,
+  onReorder,
   showContact = false
 }) {
   const [showHistory, setShowHistory] = useState(false);
@@ -119,6 +128,12 @@ export default function OrderCard({
           {onReview && order.status === 'delivered' && !order.hasReviewed && (
             <button className="button outline small" onClick={() => onReview(order)}>
               Leave a review
+            </button>
+          )}
+
+          {onReorder && (
+            <button className="button primary small" onClick={() => onReorder(order)}>
+              <RotateCcw size={13} /> Reorder
             </button>
           )}
 

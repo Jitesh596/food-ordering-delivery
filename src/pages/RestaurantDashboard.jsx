@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Compass, PackageCheck, Pencil, Plus, Store, Trash2, Utensils } from 'lucide-react';
+import { BarChart3, Compass, CreditCard, PackageCheck, Pencil, Plus, Star, Store, Trash2, Utensils } from 'lucide-react';
 import { api, money } from '../services/api';
 import { useApp } from '../context/AppContext';
 import OrderCard from '../components/OrderCard';
@@ -32,6 +32,8 @@ export default function RestaurantDashboard() {
   const [restaurants, setRestaurants] = useState([]);
   const [selectedRestId, setSelectedRestId] = useState('');
   const [menuItems, setMenuItems] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
+  const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -67,14 +69,24 @@ export default function RestaurantDashboard() {
   async function loadWorkspace() {
     setLoading(true);
     try {
-      const [ordRes, restRes] = await Promise.all([api('/orders/restaurant'), api('/restaurants/mine')]);
+      const [ordRes, restRes, anaRes] = await Promise.all([
+        api('/orders/restaurant'),
+        api('/restaurants/mine'),
+        api('/orders/restaurant/analytics').catch(() => ({ data: null }))
+      ]);
       setOrders(ordRes.data);
       setRestaurants(restRes.data);
+      setAnalytics(anaRes.data);
       const activeId =
         selectedRestId && restRes.data.some(r => r._id === selectedRestId)
           ? selectedRestId
           : restRes.data[0]?._id || '';
       setSelectedRestId(activeId);
+      if (activeId) {
+        api(`/reviews/restaurant/${activeId}`)
+          .then(r => setReviews(r.data || []))
+          .catch(() => {});
+      }
     } catch (error) {
       notify(error.message, 'error');
     } finally {
@@ -199,9 +211,9 @@ export default function RestaurantDashboard() {
     <main className="page-content dashboard-page">
       <div className="dashboard-heading">
         <div>
-          <span className="eyebrow">YOUR QUICKBITE WORKSPACE</span>
+          <span className="eyebrow">FOODIE KITCHEN WORKSPACE</span>
           <h1 className="page-title">Kitchen dashboard</h1>
-          <p className="muted">Welcome back, {user.name}. Manage orders, dishes and kitchen status.</p>
+          <p className="muted">Welcome back, {user.name}. Manage orders, dishes, analytics and kitchen status.</p>
         </div>
         <button className="button outline small" onClick={loadWorkspace}>
           Refresh <Compass size={15} />
@@ -214,6 +226,9 @@ export default function RestaurantDashboard() {
         </button>
         <button className={`tab-btn ${tab === 'menu' ? 'active' : ''}`} onClick={() => setTab('menu')}>
           Menu manager ({menuItems.length})
+        </button>
+        <button className={`tab-btn ${tab === 'analytics' ? 'active' : ''}`} onClick={() => setTab('analytics')}>
+          <BarChart3 size={15} /> Analytics &amp; Feedback
         </button>
         <button className={`tab-btn ${tab === 'settings' ? 'active' : ''}`} onClick={() => setTab('settings')}>
           Kitchen settings ({restaurants.length})
@@ -548,6 +563,75 @@ export default function RestaurantDashboard() {
               </button>
             </div>
           </form>
+        </section>
+      )}
+
+      {tab === 'analytics' && (
+        <section className="dashboard-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="eyebrow">SALES &amp; CUSTOMER FEEDBACK</span>
+              <h2>Restaurant performance</h2>
+            </div>
+          </div>
+
+          <div className="stats-row">
+            <article className="stat-card">
+              <PackageCheck size={18} />
+              <strong>{analytics?.totalOrders ?? orders.length}</strong>
+              <span>Total Orders</span>
+            </article>
+            <article className="stat-card">
+              <Utensils size={18} />
+              <strong>{analytics?.pendingOrders ?? 0}</strong>
+              <span>Active / Pending</span>
+            </article>
+            <article className="stat-card">
+              <CreditCard size={18} />
+              <strong>{money(analytics?.revenue ?? 0)}</strong>
+              <span>Delivered Revenue</span>
+            </article>
+            <article className="stat-card">
+              <Star size={18} />
+              <strong>{analytics?.averageRating ? `${analytics.averageRating} ★` : 'New'}</strong>
+              <span>Avg Rating ({analytics?.reviewCount || 0})</span>
+            </article>
+          </div>
+
+          {analytics?.topDishes?.length > 0 && (
+            <div style={{ marginTop: '24px' }}>
+              <h3>Bestselling Dishes</h3>
+              <div className="analytics-bars" style={{ marginTop: '12px' }}>
+                {analytics.topDishes.map(d => (
+                  <div key={d._id} className="analytics-bar-row">
+                    <span>{d._id}</span>
+                    <b>{d.totalQty} sold · {money(d.totalSales)}</b>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div style={{ marginTop: '28px' }}>
+            <h3>Recent Customer Reviews ({reviews.length})</h3>
+            {reviews.length === 0 ? (
+              <p className="muted">No customer reviews yet for this restaurant.</p>
+            ) : (
+              <div className="review-grid" style={{ marginTop: '12px' }}>
+                {reviews.map(r => (
+                  <article key={r._id} className="review-card">
+                    <div className="review-top">
+                      <strong>{r.customer?.name || 'Customer'}</strong>
+                      <span className="rating">
+                        <Star size={12} fill="currentColor" /> {r.rating}
+                      </span>
+                    </div>
+                    <p>{r.comment || 'Great food!'}</p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
         </section>
       )}
     </main>

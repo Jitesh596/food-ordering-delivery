@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Compass, MapPin, PackageCheck, Truck } from 'lucide-react';
-import { api } from '../services/api';
+import { CheckCircle2, Compass, IndianRupee, MapPin, PackageCheck, Truck } from 'lucide-react';
+import { api, money } from '../services/api';
 import { useApp } from '../context/AppContext';
 import OrderCard from '../components/OrderCard';
 
@@ -8,13 +8,18 @@ export default function DeliveryDashboard() {
   const { user, setUser, notify, lastOrderEvent } = useApp();
   const [scope, setScope] = useState('active');
   const [orders, setOrders] = useState([]);
+  const [earnings, setEarnings] = useState({ completedDeliveries: 0, activeDeliveries: 0, totalEarnings: 0 });
   const [loading, setLoading] = useState(true);
 
   async function loadDeliveries(currentScope = scope) {
     setLoading(true);
     try {
-      const res = await api(`/orders/delivery?scope=${currentScope}`);
-      setOrders(res.data);
+      const [delRes, earnRes] = await Promise.all([
+        api(`/orders/delivery?scope=${currentScope}`),
+        api('/orders/delivery/earnings')
+      ]);
+      setOrders(delRes.data || []);
+      if (earnRes.data) setEarnings(earnRes.data);
     } catch (error) {
       notify(error.message, 'error');
     } finally {
@@ -36,16 +41,23 @@ export default function DeliveryDashboard() {
     }
   }
 
+  async function acceptAssignment(id) {
+    try {
+      await api(`/orders/${id}/accept-delivery`, { method: 'PATCH', body: JSON.stringify({}) });
+      notify('Delivery assignment accepted!', 'success');
+      loadDeliveries(scope);
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  }
+
   async function updateStatus(id, status) {
     try {
       await api(`/orders/${id}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ status })
       });
-      notify(
-        status === 'picked_up' ? 'Order marked as picked up!' : 'Order marked as delivered!',
-        'success'
-      );
+      notify(`Order status updated to ${status.replaceAll('_', ' ')}.`, 'success');
       loadDeliveries(scope);
     } catch (error) {
       notify(error.message, 'error');
@@ -56,9 +68,9 @@ export default function DeliveryDashboard() {
     <main className="page-content dashboard-page">
       <div className="dashboard-heading">
         <div>
-          <span className="eyebrow">YOUR QUICKBITE WORKSPACE</span>
-          <h1 className="page-title">Delivery queue</h1>
-          <p className="muted">Welcome back, {user.name}. View pickup locations and complete runs.</p>
+          <span className="eyebrow">FOODIE DELIVERY WORKSPACE</span>
+          <h1 className="page-title">Delivery queue &amp; earnings</h1>
+          <p className="muted">Welcome back, {user.name}. Manage assigned runs, pickups, and earnings.</p>
         </div>
         <div className="header-actions">
           <button
@@ -73,6 +85,24 @@ export default function DeliveryDashboard() {
           </button>
         </div>
       </div>
+
+      <section className="stats-row">
+        <article className="stat-card">
+          <Truck size={18} />
+          <strong>{earnings.activeDeliveries}</strong>
+          <span>Active Deliveries</span>
+        </article>
+        <article className="stat-card">
+          <CheckCircle2 size={18} />
+          <strong>{earnings.completedDeliveries}</strong>
+          <span>Completed Runs</span>
+        </article>
+        <article className="stat-card">
+          <IndianRupee size={18} />
+          <strong>{money(earnings.totalEarnings)}</strong>
+          <span>Total Earnings</span>
+        </article>
+      </section>
 
       <div className="tab-bar">
         <button className={`tab-btn ${scope === 'active' ? 'active' : ''}`} onClick={() => setScope('active')}>
@@ -103,6 +133,16 @@ export default function DeliveryDashboard() {
                 {order.restaurant?.address && (
                   <div className="pickup-strip">
                     <MapPin size={14} /> Pickup from <b>{order.restaurant.name}</b>: {order.restaurant.address}
+                    {scope === 'active' && (
+                      <button
+                        type="button"
+                        className="button outline small"
+                        style={{ marginLeft: 'auto' }}
+                        onClick={() => acceptAssignment(order._id)}
+                      >
+                        Accept Assignment
+                      </button>
+                    )}
                   </div>
                 )}
                 <OrderCard
@@ -111,7 +151,9 @@ export default function DeliveryDashboard() {
                   action={scope === 'active' ? updateStatus : null}
                   actionLabel={
                     order.status === 'ready_for_pickup'
-                      ? ['picked_up', 'delivered']
+                      ? ['picked_up', 'out_for_delivery', 'delivered']
+                      : order.status === 'picked_up'
+                      ? ['out_for_delivery', 'delivered']
                       : ['delivered']
                   }
                 />

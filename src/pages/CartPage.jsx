@@ -43,8 +43,9 @@ export default function CartPage() {
   const restaurant = cartItems[0]?.restaurant;
   const subtotal = cartItems.reduce((sum, row) => sum + row.price * row.quantity, 0);
   const deliveryFee = restaurant?.deliveryFee || 0;
+  const tax = Math.round(subtotal * 0.05);
   const discount = appliedCoupon ? appliedCoupon.discount : 0;
-  const total = Math.max(0, subtotal + deliveryFee - discount);
+  const total = Math.max(0, subtotal + deliveryFee + tax - discount);
 
   async function applyCoupon(codeToApply) {
     const code = String(codeToApply || couponInput).trim().toUpperCase();
@@ -83,7 +84,12 @@ export default function CartPage() {
         method: 'POST',
         body: JSON.stringify({
           restaurantId: restaurant._id,
-          items: cartItems.map(row => ({ menuItemId: row._id, quantity: row.quantity })),
+          items: cartItems.map(row => ({
+            menuItemId: row._id,
+            quantity: row.quantity,
+            unitPrice: row.price,
+            customizationSummary: row.customizationSummary || ''
+          })),
           deliveryAddress: address,
           phone,
           paymentMethod,
@@ -138,25 +144,29 @@ export default function CartPage() {
             <span>{cartItems.length} items</span>
           </div>
           <div className="cart-lines">
-            {cartItems.map(row => (
-              <div className="cart-line" key={row._id}>
-                <ImageWithFallback src={row.imageUrl || restaurant.imageUrl} alt={row.name} />
-                <div className="cart-line-name">
-                  <b>{row.name}</b>
-                  <small>{money(row.price)} each</small>
+            {cartItems.map(row => {
+              const rowKey = row.cartKey || row._id;
+              return (
+                <div className="cart-line" key={rowKey}>
+                  <ImageWithFallback src={row.imageUrl || restaurant.imageUrl} alt={row.name} />
+                  <div className="cart-line-name">
+                    <b>{row.name}</b>
+                    {row.customizationSummary && <small className="custom-summary">{row.customizationSummary}</small>}
+                    <small>{money(row.price)} each</small>
+                  </div>
+                  <div className="quantity-control">
+                    <button type="button" onClick={() => changeQty(rowKey, -1)} aria-label="Decrease quantity">
+                      <Minus size={14} />
+                    </button>
+                    <b>{row.quantity}</b>
+                    <button type="button" onClick={() => changeQty(rowKey, 1)} aria-label="Increase quantity">
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                  <strong>{money(row.price * row.quantity)}</strong>
                 </div>
-                <div className="quantity-control">
-                  <button type="button" onClick={() => changeQty(row._id, -1)} aria-label="Decrease quantity">
-                    <Minus size={14} />
-                  </button>
-                  <b>{row.quantity}</b>
-                  <button type="button" onClick={() => changeQty(row._id, 1)} aria-label="Increase quantity">
-                    <Plus size={14} />
-                  </button>
-                </div>
-                <strong>{money(row.price * row.quantity)}</strong>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="coupon-panel">
@@ -264,30 +274,25 @@ export default function CartPage() {
             </label>
 
             <div className="field-label">Payment method</div>
-            <label className={`payment-option ${paymentMethod === 'cash' ? 'selected' : ''}`}>
-              <input
-                type="radio"
-                value="cash"
-                checked={paymentMethod === 'cash'}
-                onChange={e => setPaymentMethod(e.target.value)}
-              />
-              <span>
-                <b>Cash on delivery</b>
-                <small>Pay when your food arrives</small>
-              </span>
-            </label>
-            <label className={`payment-option ${paymentMethod === 'mock_online' ? 'selected' : ''}`}>
-              <input
-                type="radio"
-                value="mock_online"
-                checked={paymentMethod === 'mock_online'}
-                onChange={e => setPaymentMethod(e.target.value)}
-              />
-              <span>
-                <b>Demo online payment (UPI / Card)</b>
-                <small>Simulated instant payment for project demo</small>
-              </span>
-            </label>
+            {[
+              { id: 'cash', title: 'Cash on Delivery', sub: 'Pay when your food arrives' },
+              { id: 'upi', title: 'UPI (Simulated)', sub: 'Google Pay / PhonePe / Paytm sandbox' },
+              { id: 'card', title: 'Debit / Credit Card (Simulated)', sub: 'Visa / Mastercard sandbox' },
+              { id: 'mock_online', title: 'Test Online Payment', sub: 'Instant sandbox checkout' }
+            ].map(pm => (
+              <label key={pm.id} className={`payment-option ${paymentMethod === pm.id ? 'selected' : ''}`}>
+                <input
+                  type="radio"
+                  value={pm.id}
+                  checked={paymentMethod === pm.id}
+                  onChange={e => setPaymentMethod(e.target.value)}
+                />
+                <span>
+                  <b>{pm.title}</b>
+                  <small>{pm.sub}</small>
+                </span>
+              </label>
+            ))}
 
             <div className="bill">
               <div>
@@ -297,6 +302,10 @@ export default function CartPage() {
               <div>
                 <span>Delivery fee</span>
                 <b>{money(deliveryFee)}</b>
+              </div>
+              <div>
+                <span>Taxes &amp; GST (5%)</span>
+                <b>{money(tax)}</b>
               </div>
               {discount > 0 && (
                 <div className="bill-discount">

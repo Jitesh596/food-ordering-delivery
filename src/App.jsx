@@ -4,8 +4,13 @@ import Header from './components/Header';
 import Footer from './components/Footer';
 import Notice from './components/Notice';
 import AuthModal from './components/AuthModal';
+import ReplaceCartModal from './components/ReplaceCartModal';
 import HomePage from './pages/HomePage';
+import RestaurantsPage from './pages/RestaurantsPage';
 import RestaurantDetailPage from './pages/RestaurantDetailPage';
+import OffersPage from './pages/OffersPage';
+import AboutPage from './pages/AboutPage';
+import ContactPage from './pages/ContactPage';
 import CartPage from './pages/CartPage';
 import OrdersPage from './pages/OrdersPage';
 import ProfilePage from './pages/ProfilePage';
@@ -35,7 +40,12 @@ export default function App() {
 
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/restaurants" element={<RestaurantsPage />} />
         <Route path="/restaurants/:id" element={<RestaurantDetailPage />} />
+        <Route path="/restaurants/:id/menu" element={<RestaurantDetailPage />} />
+        <Route path="/offers" element={<OffersPage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/contact" element={<ContactPage />} />
         <Route
           path="/cart"
           element={
@@ -66,6 +76,7 @@ export default function App() {
 
       <Footer />
       <AuthModal />
+      <ReplaceCartModal />
     </div>
   );
 }
