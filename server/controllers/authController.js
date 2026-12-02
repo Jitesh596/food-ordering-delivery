@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Restaurant from '../models/Restaurant.js';
@@ -181,4 +182,57 @@ export const toggleOnlineStatus = asyncHandler(async (req, res) => {
     message: req.user.isOnline ? 'You are now Online.' : 'You are now Offline.',
     data: { isOnline: req.user.isOnline }
   });
+});
+
+export const forgotPassword = asyncHandler(async (req, res) => {
+  const { email } = req.body;
+  if (!email) {
+    return res.status(400).json({ success: false, message: 'Email is required.' });
+  }
+  const user = await User.findOne({ email: String(email).trim().toLowerCase() });
+  if (!user) {
+    // Return generic message to prevent email enumeration
+    return res.json({
+      success: true,
+      message: 'If an account exists for that email, a password reset code has been generated.'
+    });
+  }
+  const rawToken = crypto.randomBytes(4).toString('hex').toUpperCase();
+  const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
+  user.resetPasswordToken = hashedToken;
+  user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000);
+  await user.save();
+
+  res.json({
+    success: true,
+    message: 'Password reset code generated (valid for 15 minutes).',
+    // Demo/sandbox environment returns the reset code directly since no SMTP server is configured
+    data: process.env.NODE_ENV === 'production' ? undefined : { resetCode: rawToken }
+  });
+});
+
+export const resetPassword = asyncHandler(async (req, res) => {
+  const { email, resetCode, newPassword } = req.body;
+  if (!email || !resetCode || !newPassword) {
+    return res.status(400).json({ success: false, message: 'Email, reset code, and new password are required.' });
+  }
+  if (String(newPassword).length < 8) {
+    return res.status(400).json({ success: false, message: 'New password must be at least 8 characters.' });
+  }
+  const hashedToken = crypto.createHash('sha256').update(String(resetCode).trim().toUpperCase()).digest('hex');
+  const user = await User.findOne({
+    email: String(email).trim().toLowerCase(),
+    resetPasswordToken: hashedToken,
+    resetPasswordExpires: { $gt: new Date() }
+  }).select('+password +resetPasswordToken +resetPasswordExpires');
+
+  if (!user) {
+    return res.status(400).json({ success: false, message: 'Invalid or expired reset code.' });
+  }
+  user.password = newPassword;
+  user.resetPasswordToken = undefined;
+  user.resetPasswordExpires = undefined;
+  await user.save();
+
+  res.json({ success: true, message: 'Password has been reset successfully. You can now sign in.' });
 });

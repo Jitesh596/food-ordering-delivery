@@ -11,14 +11,30 @@ async function canManageRestaurant(req, restaurantId) {
 export const getMenuItems = asyncHandler(async (req, res) => {
   const filter = {};
   if (req.query.restaurantId) filter.restaurant = req.query.restaurantId;
-  if (req.query.category) filter.category = new RegExp(String(req.query.category), 'i');
+  if (req.query.category && req.query.category !== 'All') {
+    filter.category = new RegExp(String(req.query.category), 'i');
+  }
   if (req.query.vegetarian === 'true') filter.isVegetarian = true;
+  if (req.query.bestseller === 'true') filter.isBestseller = true;
   if (req.query.available === 'false') filter.isAvailable = false;
   else if (req.query.available !== 'all') filter.isAvailable = true;
+  if (req.query.search && String(req.query.search).trim()) {
+    const pattern = new RegExp(String(req.query.search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [{ name: pattern }, { category: pattern }, { description: pattern }];
+  }
+
+  const sortMap = {
+    rating: { rating: -1, isBestseller: -1 },
+    price_asc: { price: 1 },
+    price_desc: { price: -1 }
+  };
+  const sortObj = sortMap[req.query.sort] || { isBestseller: -1, category: 1, name: 1 };
+  const limitNum = req.query.limit ? Math.min(100, Math.max(1, Number(req.query.limit))) : 200;
 
   const items = await MenuItem.find(filter)
-    .populate('restaurant', 'name cuisine deliveryFee')
-    .sort({ category: 1, name: 1 });
+    .populate('restaurant', 'name cuisine deliveryFee deliveryMinutes isOpen imageUrl')
+    .sort(sortObj)
+    .limit(limitNum);
   res.json({ success: true, data: items });
 });
 

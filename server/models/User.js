@@ -14,7 +14,9 @@ const userSchema = new mongoose.Schema(
     isOnline: { type: Boolean, default: true },
     favorites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Restaurant' }],
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem' }],
-    refreshTokens: { type: [String], default: [], select: false }
+    refreshTokens: { type: [String], default: [], select: false },
+    resetPasswordToken: { type: String, select: false },
+    resetPasswordExpires: { type: Date, select: false }
   },
   { timestamps: true }
 );

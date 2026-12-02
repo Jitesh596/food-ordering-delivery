@@ -88,9 +88,10 @@ export const createOrder = asyncHandler(async (req, res) => {
     await coupon.save();
   }
 
-  const total = Math.max(0, subtotal + deliveryFee - discount);
+  const tax = Math.round(subtotal * 0.05);
+  const total = Math.max(0, subtotal + deliveryFee + tax - discount);
   const order = await Order.create({
-    orderNumber: `QB-${Date.now().toString().slice(-8)}-${Math.floor(100 + Math.random() * 900)}`,
+    orderNumber: `FD-${Date.now().toString().slice(-8)}-${Math.floor(100 + Math.random() * 900)}`,
     customer: req.user._id,
     restaurant: restaurant._id,
     items: normalizedItems,
@@ -102,6 +103,7 @@ export const createOrder = asyncHandler(async (req, res) => {
     discount,
     couponCode: appliedCouponCode,
     deliveryFee,
+    tax,
     total,
     estimatedMinutes: restaurant.deliveryMinutes || 35,
     paymentMethod,
@@ -321,6 +323,116 @@ export const cancelMyOrder = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     message: 'Order cancelled.',
+    data: await populateOrder(Order.findById(order._id))
+  });
+});
+
+export const getRestaurantAnalytics = asyncHandler(async (req, res) => {
+  const restFilter = req.user.role === 'admin' ? {} : { owner: req.user._id };
+  const myRests = await Restaurant.find(restFilter).select('_id');
+  const restIds = myRests.map(r => r._id);
+
+  const [summaryAgg, topDishesAgg, dailySalesAgg, ratingAgg] = await Promise.all([
+    Order.aggregate([
+      { $match: { restaurant: { $in: restIds } } },
+      {
+        $group: {
+          _id: null,
+          totalOrders: { $sum: 1 },
+          pendingOrders: {
+            $sum: {
+              $cond: [{ $in: ['$status', ['placed', 'confirmed', 'preparing', 'ready_for_pickup', 'picked_up', 'out_for_delivery']] }, 1, 0]
+            }
+          },
+          completedOrders: { $sum: { $cond: [{ $eq: ['$status', 'delivered'] }, 1, 0] } },
+          cancelledOrders: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
+          revenue: { $sum: { $cond: [{ $eq: ['$status', 'delivered'] }, '$total', 0] } }
+        }
+      }
+    ]),
+    Order.aggregate([
+      { $match: { restaurant: { $in: restIds }, status: { $ne: 'cancelled' } } },
+      { $unwind: '$items' },
+      { $group: { _id: '$items.name', totalQty: { $sum: '$items.quantity' }, totalSales: { $sum: { $multiply: ['$items.quantity', '$items.unitPrice'] } } } },
+      { $sort: { totalQty: -1 } },
+      { $limit: 5 }
+    ]),
+    Order.aggregate([
+      { $match: { restaurant: { $in: restIds }, status: { $ne: 'cancelled' }, createdAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, orders: { $sum: 1 }, revenue: { $sum: '$total' } } },
+      { $sort: { _id: 1 } }
+    ]),
+    Review.aggregate([
+      { $match: { restaurant: { $in: restIds } } },
+      { $group: { _id: null, avgRating: { $avg: '$rating' }, reviewCount: { $sum: 1 } } }
+    ])
+  ]);
+
+  const summary = summaryAgg[0] || { totalOrders: 0, pendingOrders: 0, completedOrders: 0, cancelledOrders: 0, revenue: 0 };
+  const ratingInfo = ratingAgg[0] || { avgRating: 0, reviewCount: 0 };
+
+  res.json({
+    success: true,
+    data: {
+      ...summary,
+      averageRating: ratingInfo.avgRating ? Number(ratingInfo.avgRating.toFixed(1)) : 0,
+      reviewCount: ratingInfo.reviewCount,
+      topDishes: topDishesAgg,
+      dailySales: dailySalesAgg
+    }
+  });
+});
+
+export const getDeliveryEarnings = asyncHandler(async (req, res) => {
+  const partnerId = req.user._id;
+  const [statsAgg, recentDelivered] = await Promise.all([
+    Order.aggregate([
+      { $match: { assignedDeliveryPartner: partnerId } },
+      {
+        $group: {
+          _id: null,
+          totalAssigned: { $sum: 1 },
+          completedDeliveries: { $sum: { $cond: [{ $eq: ['$status', 'delivered'] }, 1, 0] } },
+          activeDeliveries: {
+            $sum: { $cond: [{ $in: ['$status', ['ready_for_pickup', 'picked_up', 'out_for_delivery', 'confirmed', 'preparing']] }, 1, 0] }
+          },
+          totalEarnings: { $sum: { $cond: [{ $eq: ['$status', 'delivered'] }, { $add: ['$deliveryFee', 25] }, 0] } }
+        }
+      }
+    ]),
+    Order.find({ assignedDeliveryPartner: partnerId, status: 'delivered' })
+      .sort({ updatedAt: -1 })
+      .limit(10)
+      .populate('restaurant', 'name address')
+  ]);
+
+  const stats = statsAgg[0] || { totalAssigned: 0, completedDeliveries: 0, activeDeliveries: 0, totalEarnings: 0 };
+  res.json({
+    success: true,
+    data: {
+      ...stats,
+      recentDelivered
+    }
+  });
+});
+
+export const acceptDeliveryAssignment = asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id);
+  if (!order) {
+    return res.status(404).json({ success: false, message: 'Order not found.' });
+  }
+  if (order.assignedDeliveryPartner?.toString() !== req.user._id.toString()) {
+    return res.status(403).json({ success: false, message: 'This order is not assigned to you.' });
+  }
+  order.statusHistory.push({
+    status: order.status,
+    note: `Delivery partner ${req.user.name} accepted the delivery assignment.`,
+    changedAt: new Date()
+  });
+  await order.save();
+  res.json({
+    success: true,
+    message: 'Delivery assignment accepted!',
     data: await populateOrder(Order.findById(order._id))
   });
 });

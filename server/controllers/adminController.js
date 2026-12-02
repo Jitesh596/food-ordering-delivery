@@ -2,6 +2,8 @@ import User from '../models/User.js';
 import Order from '../models/Order.js';
 import Restaurant from '../models/Restaurant.js';
 import MenuItem from '../models/MenuItem.js';
+import Review from '../models/Review.js';
+import FoodCategory from '../models/FoodCategory.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const getDashboardStats = asyncHandler(async (req, res) => {
@@ -49,7 +51,7 @@ export const getUsers = asyncHandler(async (req, res) => {
   }
   const users = await User.find(filter)
     .sort({ createdAt: -1 })
-    .select('name email phone defaultAddress role createdAt')
+    .select('name email phone defaultAddress role isActive createdAt')
     .limit(200);
   res.json({ success: true, data: users });
 });
@@ -111,4 +113,53 @@ export const getDailyOrderAnalytics = asyncHandler(async (req, res) => {
     { $sort: { _id: 1 } }
   ]);
   res.json({ success: true, data: rows });
+});
+
+export const toggleUserStatus = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.params.id);
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'User not found.' });
+  }
+  user.isActive = req.body.isActive !== undefined ? Boolean(req.body.isActive) : !user.isActive;
+  await user.save();
+  res.json({
+    success: true,
+    message: user.isActive ? 'User activated.' : 'User deactivated.',
+    data: user
+  });
+});
+
+export const getAllReviewsAdmin = asyncHandler(async (req, res) => {
+  const reviews = await Review.find()
+    .populate('customer', 'name email')
+    .populate('restaurant', 'name')
+    .sort({ createdAt: -1 })
+    .limit(100);
+  res.json({ success: true, data: reviews });
+});
+
+export const deleteReviewAdmin = asyncHandler(async (req, res) => {
+  const review = await Review.findByIdAndDelete(req.params.id);
+  if (!review) {
+    return res.status(404).json({ success: false, message: 'Review not found.' });
+  }
+  res.json({ success: true, message: 'Review removed.' });
+});
+
+export const createCategoryAdmin = asyncHandler(async (req, res) => {
+  const { name, description = '', imageUrl = '/images/dishes/fallback-food.jpg', sortOrder = 20 } = req.body;
+  if (!name || !String(name).trim()) {
+    return res.status(400).json({ success: false, message: 'Category name is required.' });
+  }
+  const slug = String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const category = await FoodCategory.create({ name: String(name).trim(), slug, description, imageUrl, sortOrder });
+  res.status(201).json({ success: true, message: 'Category created.', data: category });
+});
+
+export const deleteCategoryAdmin = asyncHandler(async (req, res) => {
+  const category = await FoodCategory.findByIdAndDelete(req.params.id);
+  if (!category) {
+    return res.status(404).json({ success: false, message: 'Category not found.' });
+  }
+  res.json({ success: true, message: 'Category deleted.' });
 });
