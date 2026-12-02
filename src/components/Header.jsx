@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Bell, LogOut, ShoppingBag, UserRound } from 'lucide-react';
+import { Bell, Heart, LogOut, MapPin, Search, ShoppingBag, UserRound } from 'lucide-react';
 import { api } from '../services/api';
 import { useApp } from '../context/AppContext';
 
+const LOCATIONS = ['All', 'Delhi NCR', 'Gurugram', 'Rewari', 'Noida'];
+
 export default function Header() {
-  const { user, cartCount, openAuth, logout, lastOrderEvent } = useApp();
+  const { user, cartCount, openAuth, logout, lastOrderEvent, location, setLocation } = useApp();
   const [notifications, setNotifications] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [headerSearch, setHeaderSearch] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -36,22 +39,57 @@ export default function Header() {
     navigate('/');
   }
 
+  function handleSearchSubmit(e) {
+    e.preventDefault();
+    const q = headerSearch.trim();
+    navigate(q ? `/restaurants?search=${encodeURIComponent(q)}` : '/restaurants');
+  }
+
   return (
     <header className="header">
-      <Link className="brand" to="/">
-        <span className="brand-mark">QB</span>
-        <span>
-          quickbite<span className="brand-dot">.</span>
-        </span>
-      </Link>
+      <div className="header-left">
+        <Link className="brand" to="/">
+          <span className="brand-mark">F</span>
+          <span>
+            foodie<span className="brand-dot">.</span>
+          </span>
+        </Link>
+
+        <div className="location-picker" title="Select delivery city">
+          <MapPin size={15} className="loc-icon" />
+          <select
+            value={location}
+            onChange={e => setLocation(e.target.value)}
+            aria-label="Select location"
+          >
+            {LOCATIONS.map(loc => (
+              <option key={loc} value={loc}>
+                {loc === 'All' ? 'All Cities' : loc}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
 
       <nav className="main-nav">
         <NavLink to="/" end className={({ isActive }) => (isActive ? 'active' : '')}>
-          Discover
+          Home
+        </NavLink>
+        <NavLink to="/restaurants" className={({ isActive }) => (isActive ? 'active' : '')}>
+          Explore Restaurants
+        </NavLink>
+        <NavLink to="/offers" className={({ isActive }) => (isActive ? 'active' : '')}>
+          Offers
+        </NavLink>
+        <NavLink to="/about" className={({ isActive }) => (isActive ? 'active' : '')}>
+          About
+        </NavLink>
+        <NavLink to="/contact" className={({ isActive }) => (isActive ? 'active' : '')}>
+          Contact
         </NavLink>
         {user?.role === 'customer' && (
           <NavLink to="/orders" className={({ isActive }) => (isActive ? 'active' : '')}>
-            My orders
+            My Orders
           </NavLink>
         )}
         {user && user.role !== 'customer' && (
@@ -59,14 +97,19 @@ export default function Header() {
             Dashboard
           </NavLink>
         )}
-        {user && (
-          <NavLink to="/profile" className={({ isActive }) => (isActive ? 'active' : '')}>
-            Profile
-          </NavLink>
-        )}
       </nav>
 
       <div className="header-actions">
+        <form className="header-search-mini" onSubmit={handleSearchSubmit}>
+          <Search size={15} />
+          <input
+            value={headerSearch}
+            onChange={e => setHeaderSearch(e.target.value)}
+            placeholder="Search food or restaurants..."
+            aria-label="Search food or restaurants"
+          />
+        </form>
+
         {user && (
           <div className="notif-wrap">
             <button
@@ -105,13 +148,20 @@ export default function Header() {
             )}
           </div>
         )}
+
         {user?.role === 'customer' && (
-          <Link className="cart-button" to="/cart">
-            <ShoppingBag size={18} />
-            <span>Cart</span>
-            {cartCount > 0 && <b>{cartCount}</b>}
-          </Link>
+          <>
+            <Link className="icon-button" to="/profile" title="Wishlist & Saved" aria-label="Wishlist">
+              <Heart size={18} />
+            </Link>
+            <Link className="cart-button" to="/cart">
+              <ShoppingBag size={18} />
+              <span>Cart</span>
+              {cartCount > 0 && <b>{cartCount}</b>}
+            </Link>
+          </>
         )}
+
         {user ? (
           <div className="user-chip">
             <Link to="/profile" className="user-chip-link" title="View profile">
@@ -123,9 +173,14 @@ export default function Header() {
             </button>
           </div>
         ) : (
-          <button className="button dark small" onClick={() => openAuth('login')}>
-            <UserRound size={16} /> Sign in
-          </button>
+          <div className="auth-btn-pair">
+            <button className="button outline small" onClick={() => openAuth('login')}>
+              Login
+            </button>
+            <button className="button primary small" onClick={() => openAuth('register')}>
+              <UserRound size={15} /> Signup
+            </button>
+          </div>
         )}
       </div>
     </header>

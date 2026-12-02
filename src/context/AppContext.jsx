@@ -17,7 +17,13 @@ export function AppProvider({ children }) {
   });
   const [notice, setNotice] = useState(null);
   const [lastOrderEvent, setLastOrderEvent] = useState(null);
+  const [location, setLocation] = useState(() => localStorage.getItem('foodie_location') || 'All');
+  const [replaceCartPrompt, setReplaceCartPrompt] = useState(null);
   const socketRef = useRef(null);
+
+  useEffect(() => {
+    localStorage.setItem('foodie_location', location);
+  }, [location]);
 
   const notify = useCallback((message, type = 'success') => {
     setNotice({ message, type });
@@ -133,7 +139,7 @@ export function AppProvider({ children }) {
     notify('You have signed out.', 'success');
   }
 
-  function addToCart(item, restaurant) {
+  function addToCart(item, restaurant, options = {}) {
     if (!user) {
       openAuth('login');
       notify('Sign in to add food to your cart.', 'info');
@@ -143,23 +149,70 @@ export function AppProvider({ children }) {
       notify('Only customer accounts can place orders.', 'error');
       return;
     }
-    const current = Object.values(cart);
-    if (current.length && current[0].restaurant._id !== restaurant._id) {
-      notify('Your cart has items from another restaurant. Clear cart to switch.', 'error');
+    if (restaurant?.isOpen === false) {
+      notify(`${restaurant.name} is currently closed and not accepting orders.`, 'error');
       return;
     }
+    if (item?.isAvailable === false) {
+      notify(`${item.name} is currently out of stock.`, 'error');
+      return;
+    }
+
+    const qtyToAdd = Math.max(1, Number(options.quantity) || 1);
+    const unitPrice = options.unitPrice !== undefined ? Number(options.unitPrice) : item.price;
+    const customizationSummary = options.customizationSummary || '';
+    const cartKey = customizationSummary ? `${item._id}__${customizationSummary}` : item._id;
+
+    const current = Object.values(cart);
+    if (current.length && String(current[0].restaurant._id) !== String(restaurant._id)) {
+      setReplaceCartPrompt({
+        oldRestaurantName: current[0].restaurant.name,
+        newRestaurant: restaurant,
+        item,
+        qtyToAdd,
+        unitPrice,
+        customizationSummary,
+        cartKey
+      });
+      return;
+    }
+
     setCart(old => {
-      const existing = old[item._id];
+      const existing = old[cartKey];
       return {
         ...old,
-        [item._id]: {
+        [cartKey]: {
           ...item,
+          cartKey,
+          price: unitPrice,
+          customizationSummary,
           restaurant,
-          quantity: (existing?.quantity || 0) + 1
+          quantity: (existing?.quantity || 0) + qtyToAdd
         }
       };
     });
-    notify(`${item.name} added to your basket.`, 'success');
+    notify(`${item.name} added to your cart.`, 'success');
+  }
+
+  function confirmReplaceCart() {
+    if (!replaceCartPrompt) return;
+    const { newRestaurant, item, qtyToAdd, unitPrice, customizationSummary, cartKey } = replaceCartPrompt;
+    setCart({
+      [cartKey]: {
+        ...item,
+        cartKey,
+        price: unitPrice,
+        customizationSummary,
+        restaurant: newRestaurant,
+        quantity: qtyToAdd
+      }
+    });
+    setReplaceCartPrompt(null);
+    notify(`Cart updated with ${item.name} from ${newRestaurant.name}.`, 'success');
+  }
+
+  function cancelReplaceCart() {
+    setReplaceCartPrompt(null);
   }
 
   function changeQty(itemId, delta) {
@@ -181,12 +234,27 @@ export function AppProvider({ children }) {
   async function toggleFavorite(restaurantId) {
     if (!user) {
       openAuth('login');
-      notify('Sign in to save your favourite kitchens.', 'info');
+      notify('Sign in to save your favourite restaurants.', 'info');
       return;
     }
     try {
       const res = await api(`/auth/favorites/${restaurantId}`, { method: 'POST' });
       setUser(prev => (prev ? { ...prev, favorites: res.data.favorites } : prev));
+      notify(res.message, 'success');
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  }
+
+  async function toggleWishlist(itemId) {
+    if (!user) {
+      openAuth('login');
+      notify('Sign in to save dishes to your wishlist.', 'info');
+      return;
+    }
+    try {
+      const res = await api(`/auth/wishlist/${itemId}`, { method: 'POST' });
+      setUser(prev => (prev ? { ...prev, wishlist: res.data.wishlist } : prev));
       notify(res.message, 'success');
     } catch (error) {
       notify(error.message, 'error');
@@ -210,7 +278,13 @@ export function AppProvider({ children }) {
         addToCart,
         changeQty,
         clearCart,
+        replaceCartPrompt,
+        confirmReplaceCart,
+        cancelReplaceCart,
+        location,
+        setLocation,
         toggleFavorite,
+        toggleWishlist,
         notice,
         notify,
         clearNotice: () => setNotice(null),
