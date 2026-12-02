@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Clock3, Heart, Star } from 'lucide-react';
+import { Clock3, Heart, Leaf, Sparkles, Star } from 'lucide-react';
 import { money } from '../services/api';
 import ImageWithFallback from './ImageWithFallback';
 import { useApp } from '../context/AppContext';
@@ -17,12 +17,25 @@ export default function RestaurantCard({ restaurant }) {
   }
 
   return (
-    <Link to={`/restaurants/${restaurant._id}`} className="restaurant-card">
+    <Link to={`/restaurants/${restaurant._id}`} className={`restaurant-card ${restaurant.isOpen === false ? 'is-closed' : ''}`}>
       <div className="restaurant-photo">
-        <ImageWithFallback src={restaurant.imageUrl} alt={restaurant.name} />
+        <ImageWithFallback src={restaurant.coverImage || restaurant.imageUrl} alt={restaurant.name} />
         <span className="delivery-pill">
           <Clock3 size={13} /> {restaurant.deliveryMinutes} min
         </span>
+        {restaurant.isPureVeg && (
+          <span className="veg-badge-pill">
+            <Leaf size={12} /> Pure Veg
+          </span>
+        )}
+        {restaurant.offersText && (
+          <span className="offer-ribbon">
+            <Sparkles size={11} /> {restaurant.offersText.split('|')[0].trim()}
+          </span>
+        )}
+        {restaurant.isOpen === false && (
+          <div className="closed-overlay">Currently Closed</div>
+        )}
         <button
           type="button"
           className={`heart ${isFav ? 'saved' : ''}`}
@@ -34,14 +47,23 @@ export default function RestaurantCard({ restaurant }) {
         </button>
       </div>
       <div className="restaurant-info">
-        <div>
+        <div className="restaurant-info-main">
           <h3>{restaurant.name}</h3>
-          <p>
-            {restaurant.cuisine} <span>·</span> {money(restaurant.deliveryFee)} delivery
+          <p className="restaurant-cuisine">{restaurant.cuisine}</p>
+          <p className="restaurant-meta-line">
+            <span>{money(restaurant.priceForTwo || 450)} for two</span>
+            <span>·</span>
+            <span>{restaurant.deliveryFee === 0 ? 'Free delivery' : `${money(restaurant.deliveryFee)} delivery`}</span>
+            {restaurant.city && (
+              <>
+                <span>·</span>
+                <span>{restaurant.city}</span>
+              </>
+            )}
           </p>
         </div>
         <span className="rating">
-          <Star size={14} fill="currentColor" />{' '}
+          <Star size={13} fill="currentColor" />{' '}
           {restaurant.averageRating ? restaurant.averageRating.toFixed(1) : 'New'}
         </span>
       </div>
